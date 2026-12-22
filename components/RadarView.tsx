@@ -1,9 +1,10 @@
 "use client";
-import { Check, Search } from "lucide-react";
+import { Check, ChevronDown, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Pains, Score, Spinner, toast, WebLabel } from "./ui";
 import { api, fmt, useLeads, useSettings, useUsage } from "@/lib/client";
+import Boneco from "./Boneco";
 import { AutoRadarCard } from "./AutoRadarCard";
 import { ProductPreview } from "./product-preview";
 import { NICHES } from "@/lib/niches";
@@ -135,233 +136,111 @@ export function RadarView({ intl = false }: { intl?: boolean }) {
 
   return (
     <>
-      <div className="titlerow">
-        <div>
-          <h1>{intl ? "Internacional" : "Radar"}</h1>
-          <div className="sub">
+      <div className="varre">
+        <form className="varre-form panel" onSubmit={(e) => { e.preventDefault(); run(0); }}>
+          <label className="field">
+            <span>O que procurar</span>
+            <input className="input" list={intl ? undefined : "nichos"} placeholder={intl ? `${intlQuery(intlNiche, cty.lang)} (ou no idioma local)` : "Advocacia trabalhista"} value={niche} onChange={(e) => setNiche(e.target.value)} />
+            <datalist id="nichos">{NICHES.map((n) => <option key={n.id} value={n.label} />)}</datalist>
+          </label>
+          <div className="chips rola">
             {intl
-              ? "Busca fora do Brasil no idioma de cada país. A Bia dispara a mensagem já traduzida; fechou em outra moeda, vale."
-              : "Brasil inteiro, com foco em advocacia, consórcio e outros nichos de mensalidade: quem tem volume, WhatsApp celular e verba vem primeiro."}
+              ? INTL_NICHES.map((n) => <button type="button" key={n.id} className="chip" aria-pressed={intlNiche === n.id && !niche} onClick={() => { setIntlNiche(n.id); setNiche(""); }}>{n.label}</button>)
+              : QUICK.map((id) => { const n = NICHES.find((x) => x.id === id)!; return <button type="button" key={id} className="chip" aria-pressed={nicheId === id} onClick={() => setNiche(n.label)}>{n.label}</button>; })}
           </div>
-        </div>
-      </div>
-
-      <AutoRadarCard onSaved={reloadLeads} />
-
-      <section className="panel" style={{ marginBottom: "var(--gap)" }}>
-        <form
-          className="panel-b"
-          style={{ paddingTop: 20, display: "grid", gap: 14 }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            run(0);
-          }}
-        >
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1.3fr) auto", gap: 12, alignItems: "end" }} className="radar-form">
-            <label className="field">
-              <span>Nicho</span>
-              <input
-                className="input"
-                list={intl ? undefined : "nichos"}
-                placeholder={intl ? `${intlQuery(intlNiche, cty.lang)} (ou digite no idioma local)` : "ex.: advocacia trabalhista, consórcio Porto"}
-                value={niche}
-                onChange={(e) => setNiche(e.target.value)}
-              />
-              <datalist id="nichos">
-                {NICHES.map((n) => (
-                  <option key={n.id} value={n.label} />
-                ))}
-              </datalist>
-            </label>
-            <label className="field">
-              <span>{intl ? `Cidade em ${cty.name} (várias: separe com ;)` : "Bairro e cidade (vários: separe com ;)"}</span>
-              <input className="input" placeholder={intl ? `ex.: ${cty.cities[0]}` : "ex.: Tatuapé, São Paulo"} value={location} onChange={(e) => setLocation(e.target.value)} />
-            </label>
-            <button className="btn primary" disabled={busy} style={{ height: 34 }}>
-              {busy ? <Spinner /> : <Search size={15} strokeWidth={1.7} />} Buscar
-            </button>
-          </div>
-          {intl ? (
-            <div style={{ display: "grid", gap: 8 }}>
-              <div className="chips" style={{ alignItems: "center" }}>
-                <span className="muted" style={{ fontSize: 12, width: 96 }}>Região</span>
-                {(Object.keys(REGION_LABEL) as Region[]).map((r) => (
-                  <button
-                    type="button"
-                    key={r}
-                    className="chip"
-                    aria-pressed={region === r}
-                    onClick={() => {
-                      setRegion(r);
-                      const first = COUNTRIES.find((c) => c.region === r);
-                      if (first) { setCountry(first.id); setLocation(""); }
-                    }}
-                  >
-                    {REGION_LABEL[r]}
-                  </button>
-                ))}
-              </div>
-              <div className="chips" style={{ alignItems: "center" }}>
-                <span className="muted" style={{ fontSize: 12, width: 96 }}>País</span>
-                {COUNTRIES.filter((c) => c.region === region).map((c) => (
-                  <button type="button" key={c.id} className="chip" aria-pressed={country === c.id} onClick={() => { setCountry(c.id); setLocation(""); }}>
-                    {c.flag} {c.name}
-                  </button>
-                ))}
-              </div>
-              <div className="chips" style={{ alignItems: "center" }}>
-                <span className="muted" style={{ fontSize: 12, width: 96 }}>Cidade</span>
-                {cty.cities.map((c) => (
-                  <button type="button" key={c} className="chip" aria-pressed={location === c} onClick={() => setLocation(c)}>{c}</button>
-                ))}
-              </div>
-              <div className="chips" style={{ alignItems: "center" }}>
-                <span className="muted" style={{ fontSize: 12, width: 96 }}>Nicho</span>
-                {INTL_NICHES.map((n) => (
-                  <button type="button" key={n.id} className="chip" aria-pressed={intlNiche === n.id && !niche} onClick={() => { setIntlNiche(n.id); setNiche(""); }}>
-                    {n.label}
-                  </button>
-                ))}
-              </div>
-              <div className="muted" style={{ fontSize: 12 }}>
-                Busca como <b>{niche.trim() || intlQuery(intlNiche, cty.lang)}</b> em {loc} · mensagem da Bia em {({ en: "inglês", es: "espanhol", ptpt: "português de Portugal", fr: "francês", de: "alemão", it: "italiano", nl: "holandês", tr: "turco", ar: "árabe", id: "indonésio", ja: "japonês", ko: "coreano", pt: "português" } as const)[cty.lang]} · moeda local {cty.currency}
-                {(cty.id === "jp" || cty.id === "kr") && " · lá o WhatsApp é pouco usado (LINE/KakaoTalk dominam), espere menos respostas"}
+          {intl && (
+            <div className="field">
+              <span>Onde no mundo</span>
+              <div className="dupla">
+                <select className="select" aria-label="Região" value={region} onChange={(e) => { const r = e.target.value as Region; setRegion(r); const first = COUNTRIES.find((c) => c.region === r); if (first) { setCountry(first.id); setLocation(""); } }}>
+                  {(Object.keys(REGION_LABEL) as Region[]).map((r) => <option key={r} value={r}>{REGION_LABEL[r]}</option>)}
+                </select>
+                <select className="select" aria-label="País" value={country} onChange={(e) => { setCountry(e.target.value); setLocation(""); }}>
+                  {COUNTRIES.filter((c) => c.region === region).map((c) => <option key={c.id} value={c.id}>{c.flag} {c.name}</option>)}
+                </select>
               </div>
             </div>
-          ) : (
-            <>
-              <div className="chips">
-                {QUICK.map((id) => {
-                  const n = NICHES.find((x) => x.id === id)!;
-                  return (
-                    <button type="button" key={id} className="chip" aria-pressed={nicheId === id} onClick={() => setNiche(n.label)}>
-                      {n.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </>
           )}
-          <details className="moreopts">
-            <summary>Mais opções: {intl ? "fonte da busca" : "regiões e fonte da busca"}</summary>
-            <div style={{ display: "grid", gap: 12, paddingTop: 12 }}>
-              {!intl && (
-                <>
-              <div style={{ display: "grid", gap: 6 }}>
-                  {([["Prioridade", REGIONS.prioridade], ["SP e interior", REGIONS.cidades], ["Brasil", REGIONS.brasil], ["Regional SP", REGIONS.regional]] as const).map(([label, list]) => (
-                    <div key={label} className="chips" style={{ alignItems: "center" }}>
-                      <span className="muted" style={{ fontSize: 12, width: 96 }}>{label}</span>
-                      {list.map((r) => (
-                        <button type="button" key={r} className="chip" aria-pressed={location === r} onClick={() => setLocation(r)}>{r.split(",")[0]}</button>
-                      ))}
-                    </div>
+          <label className="field">
+            <span>{intl ? `Cidade em ${cty.name}` : "Bairro e cidade"}</span>
+            <input className="input" placeholder={intl ? cty.cities[0] : "Tatuapé, São Paulo"} value={location} onChange={(e) => setLocation(e.target.value)} />
+          </label>
+          <div className="chips rola">
+            {(intl ? cty.cities : REGIONS.prioridade).map((c) => <button type="button" key={c} className="chip" aria-pressed={location === c} onClick={() => setLocation(c)}>{c.split(",")[0]}</button>)}
+          </div>
+          <button className="btn gold cheia" disabled={busy}>{busy ? <Spinner /> : <Search size={17} />} {busy ? "Varrendo" : "Buscar empresas"}</button>
+          {err && <div className="notice neg">{err}</div>}
+          <p className="dim">
+            {source === "osm" ? "Fonte aberta: sem gastar cota, mas com menos telefones e sem avaliações." : `Até 20 empresas por busca, 1 crédito grátis${places.length > 1 ? ` por bairro (${places.length} no total)` : ""}.`}
+            {intl && <> A mensagem sai em {({ en: "inglês", es: "espanhol", ptpt: "português de Portugal", fr: "francês", de: "alemão", it: "italiano", nl: "holandês", tr: "turco", ar: "árabe", id: "indonésio", ja: "japonês", ko: "coreano", pt: "português" } as const)[cty.lang]}; moeda {cty.currency}.{(cty.id === "jp" || cty.id === "kr") && " Lá quase ninguém usa WhatsApp, espere menos respostas."}</>}
+          </p>
+          <details className="mais">
+            <summary>Mais regiões e fontes <ChevronDown size={16} /></summary>
+            <div>
+              {!intl && ([["SP e interior", REGIONS.cidades], ["Brasil", REGIONS.brasil], ["Regional SP", REGIONS.regional]] as const).map(([label, list]) => (
+                <div key={label} className="field"><span>{label}</span><div className="chips">{list.map((r) => <button type="button" key={r} className="chip" aria-pressed={location === r} onClick={() => setLocation(r)}>{r.split(",")[0]}</button>)}</div></div>
+              ))}
+              <label className="field">
+                <span>Fonte da busca</span>
+                <select className="select" value={source} onChange={(e) => setSource(e.target.value as Src)}>
+                  {((intl ? ["auto", "serpapi", "serper", "searchapi"] : ["auto", "serpapi", "serper", "searchapi", "osm"]) as Src[]).map((x) => <option key={x} value={x}>{srcLabel(x)}</option>)}
+                </select>
+              </label>
+              <p className="dim">Para vários bairros numa busca só, separe com ponto e vírgula.</p>
+            </div>
+          </details>
+        </form>
+        <div className="varre-lado">
+          {!results.length && !busy && (
+            <section className="varre-vazio">
+              <span className="atras" aria-hidden>{intl ? "MUNDO" : "RADAR"}</span>
+              <Boneco tam={420} estado="segue" sombra={0.5} />
+              <p>{intl ? "Escolha o país e o tipo de negócio. Eu busco no idioma de lá." : "Escolha o nicho e o bairro. Eu trago quem mais precisa de você."}</p>
+            </section>
+          )}
+          {!results.length && !busy && <AutoRadarCard onSaved={reloadLeads} />}
+          {(results.length > 0 || busy) && (
+            <section className="achados">
+              <header>
+                <h2>{busy && !results.length ? "Varrendo o mapa" : `${visible.length} negócios`}</h2>
+                {meta.q && <span className="dim">{meta.q.niche}, {meta.q.location}</span>}
+                <div className="chips">
+                  <button className="chip" aria-pressed={onlyMobile} onClick={() => setOnlyMobile((v) => !v)}>Só celular</button>
+                  <button className="chip" aria-pressed={onlyNoSite} onClick={() => setOnlyNoSite((v) => !v)}>Sem site ou site fraco</button>
+                </div>
+              </header>
+              {meta.note && <div className="notice">{meta.note}</div>}
+              {busy && !results.length ? (
+                <div className="varrendo"><Boneco tam={260} estado="pensando" sombra={0.45} /><p>Procurando telefone, site e nota de cada um.</p></div>
+              ) : (
+                <div className="cartoes">
+                  {visible.map((p) => (
+                    <article key={p.id} className="cartao panel" data-sel={sel.has(p.id) || undefined} data-salvo={p.saved || undefined}>
+                      <button className="cartao-toca" onClick={() => !p.saved && toggle(p.id)} aria-pressed={sel.has(p.id)} aria-label={p.saved ? `${p.name}, já está na base` : `Selecionar ${p.name}`} disabled={p.saved}>
+                        <Score value={p.score} temp={p.temperature} />
+                        <span>
+                          <b>{p.name}</b>
+                          <small>{[p.category, p.district || p.address].filter(Boolean).join(" · ")}</small>
+                        </span>
+                        <i className="marca">{(p.saved || sel.has(p.id)) && <Check size={15} strokeWidth={3} />}</i>
+                      </button>
+                      <div className="cartao-dados">
+                        <span>{p.phone ? <><span className="num">{p.phone}</span> {p.phoneKind === "celular" ? "celular" : "fixo"}</> : "Sem telefone"}</span>
+                        <span>{p.rating ? `Nota ${p.rating.toFixed(1)}, ${fmt.format(p.reviews ?? 0)} avaliações` : "Sem avaliações"}</span>
+                        <span>{auditing.has(p.id) ? <><Spinner size={12} /> Conferindo o site</> : <WebLabel l={p} />}</span>
+                      </div>
+                      <Pains pains={p.pains} max={3} />
+                      <ProductPreview place={p} />
+                    </article>
                   ))}
                 </div>
-                  </>
               )}
-          <div className="tabs" role="tablist" aria-label="Fonte">
-                {((intl ? ["auto", "serpapi", "serper", "searchapi"] : ["auto", "serpapi", "serper", "searchapi", "osm"]) as Src[]).map((s) => (
-                  <button type="button" key={s} role="tab" aria-selected={source === s} onClick={() => setSource(s)}>
-                    {srcLabel(s)}
-                  </button>
-                ))}
-              </div>
-              <div className="muted" style={{ fontSize: 12 }}>
-                {source === "osm"
-                  ? "OpenStreetMap: grátis e ilimitado, mas com menos telefones e sem avaliações."
-                  : `Cada busca traz até 20 empresas e gasta 1 crédito grátis${places.length > 1 ? ` por bairro (${places.length} no total)` : ""}. No automático: SerpApi → Serper → SearchApi → OpenStreetMap.`}
-              </div>
-                </div>
-          </details>
-          {err && <div className="notice neg">{err}</div>}
-        </form>
-      </section>
-
-      {(results.length > 0 || busy) && (
-        <section className="panel">
-          <div className="panel-h" style={{ flexWrap: "wrap" }}>
-            <h2>
-              {busy && !results.length ? "Buscando…" : `${visible.length} negócios`}
-              {meta.q && <span className="muted" style={{ fontWeight: 400, fontSize: 13, marginLeft: 8 }}>{meta.q.niche} · {meta.q.location}{meta.used ? ` · via ${meta.used}` : ""}</span>}
-            </h2>
-            <div className="chips">
-              <button className="chip" aria-pressed={onlyMobile} onClick={() => setOnlyMobile((v) => !v)}>Só celular</button>
-              <button className="chip" aria-pressed={onlyNoSite} onClick={() => setOnlyNoSite((v) => !v)}>Sem site ou site fraco</button>
-            </div>
-          </div>
-          {meta.note && <div className="panel-b"><div className="notice">{meta.note}</div></div>}
-          <div className="table-head found-grid">
-            <span />
-            <span>Negócio</span>
-            <span className="c-phone">Telefone</span>
-            <span>Presença</span>
-            <span className="c-pains">Dores</span>
-            <span title="Pontuação de presença digital; não mede necessidade de sistemas internos">Score digital</span>
-          </div>
-          <div className="list">
-            {busy && !results.length
-              ? Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="lrow found-grid" style={{ cursor: "default" }}>
-                    <span />
-                    <span><span className="skel" style={{ width: "60%", height: 14 }} /></span>
-                    <span className="c-phone"><span className="skel" style={{ width: 110, height: 12 }} /></span>
-                    <span><span className="skel" style={{ width: 70, height: 12 }} /></span>
-                    <span className="c-pains"><span className="skel" style={{ width: 140, height: 18 }} /></span>
-                    <span><span className="skel" style={{ width: 80, height: 12 }} /></span>
-                  </div>
-                ))
-              : visible.map((p) => (
-                  <div key={p.id} className="lrow found-grid" onClick={() => !p.saved && toggle(p.id)}>
-                    <span onClick={(e) => e.stopPropagation()}>
-                      {p.saved ? (
-                        <Check size={15} className="pos" aria-label="Já está na base" />
-                      ) : (
-                        <input type="checkbox" className="cbx" checked={sel.has(p.id)} onChange={() => toggle(p.id)} aria-label={`Selecionar ${p.name}`} />
-                      )}
-                    </span>
-                    <div style={{ minWidth: 0 }}>
-                      <div className="name ellipsis">{p.name}</div>
-                      <div className="sub ellipsis">
-                        {[p.category, p.district || p.address].filter(Boolean).join(" · ")}
-                        {p.rating ? <> · <span className="num">{p.rating.toFixed(1)}</span> ({fmt.format(p.reviews ?? 0)})</> : null}
-                        {p.saved ? <> · <span className="pos">na base</span></> : null}
-                      </div>
-                      <ProductPreview place={p} />
-                    </div>
-                    <div className="c-phone" style={{ minWidth: 0 }}>
-                      {p.phone ? (
-                        <>
-                          <div className="num ellipsis">{p.phone}</div>
-                          <div className="sub" style={{ fontSize: 12 }}>{p.phoneKind === "celular" ? <span className="pos">celular</span> : <span className="muted">fixo</span>}</div>
-                        </>
-                      ) : (
-                        <span className="muted">—</span>
-                      )}
-                    </div>
-                    <div className="ellipsis">
-                      {auditing.has(p.id) ? <span className="muted"><Spinner size={12} /> auditando</span> : <WebLabel l={p} />}
-                    </div>
-                    <div className="c-pains" style={{ minWidth: 0 }}>
-                      <Pains pains={p.pains} max={3} />
-                    </div>
-                    <Score value={p.score} temp={p.temperature} />
-                  </div>
-                ))}
-          </div>
-          {meta.hasMore && !busy && (
-            <div className="panel-b" style={{ paddingTop: 12 }}>
-              <button className="btn sm" onClick={() => meta.q && run(meta.page + 1, meta.q)}>
-                Mais 20 resultados (1 crédito)
-              </button>
-            </div>
+              {meta.hasMore && !busy && <button className="btn" onClick={() => meta.q && run(meta.page + 1, meta.q)}>Mais 20 resultados (1 crédito)</button>}
+              {busy && results.length > 0 && <p className="dim"><Spinner /> Buscando mais</p>}
+            </section>
           )}
-          {busy && results.length > 0 && (
-            <div className="panel-b muted" style={{ paddingTop: 12 }}>
-              <Spinner /> buscando mais…
-            </div>
-          )}
-        </section>
-      )}
+        </div>
+      </div>
 
       {results.length > 0 && (
         <div className="sel-bar">
@@ -379,10 +258,9 @@ export function RadarView({ intl = false }: { intl?: boolean }) {
           <button className="btn sm gold" disabled={!sel.size} onClick={() => save(results.filter((p) => sel.has(p.id)))}>
             Salvar selecionados
           </button>
-          <Link href={intl ? "/leads?origem=intl" : "/leads?origem=br"} className="btn sm ghost">{intl ? "Ver leads do Mundo" : "Ver leads do Brasil"}</Link>
+          <Link href={intl ? "/leads?origem=intl" : "/leads?origem=br"} className="btn sm ghost">Ver na base</Link>
         </div>
       )}
-      <style>{`@media (max-width: 760px){ .radar-form{ grid-template-columns: 1fr !important; } }`}</style>
     </>
   );
 }

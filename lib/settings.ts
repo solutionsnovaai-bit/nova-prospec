@@ -35,6 +35,7 @@ Victor – NOVA.AI SOLUTIONS`;
 
 const DEFAULT_AI: AiConfig = {
   provider: "groq",
+  escada: true,
   baseUrl: "https://api.groq.com/openai/v1",
   model: "openai/gpt-oss-120b",
   webModel: "groq/compound-mini",
@@ -49,6 +50,8 @@ const ENV_KEYS: Record<KeyName, string[]> = {
   voicestudio: ["VOICESTUDIO_API_KEY"],
   openrouter: ["OPENROUTER_API_KEY"],
   moonshot: ["MOONSHOT_API_KEY", "KIMI_API_KEY"],
+  coarena: ["COARENA_API_KEY"],
+  nvidia: ["NVIDIA_API_KEY"],
   custom: ["AI_API_KEY"],
   elevenlabs: ["ELEVENLABS_API_KEY"],
   lmnt: ["LMNT_API_KEY"],
@@ -103,7 +106,7 @@ function mask(v?: string) {
 
 export async function publicSettings(): Promise<PublicSettings> {
   const s = await getSettings();
-  const names: KeyName[] = ["gemini", "fish", "voicestudio", "serpapi", "serper", "groq", "openrouter", "moonshot", "custom", "elevenlabs", "lmnt", "tavily", "searchapi"];
+  const names: KeyName[] = ["gemini", "fish", "voicestudio", "serpapi", "serper", "groq", "openrouter", "moonshot", "coarena", "nvidia", "custom", "elevenlabs", "lmnt", "tavily", "searchapi"];
   const keys = Object.fromEntries(
     names.map((n) => {
       const env = envKey(n);

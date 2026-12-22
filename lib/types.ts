@@ -190,7 +190,9 @@ export interface ProviderUsage {
 }
 
 export interface AiConfig {
-  provider: "groq" | "openrouter" | "moonshot" | "custom" | "gemini";
+  provider: "groq" | "openrouter" | "moonshot" | "custom" | "gemini" | "coarena" | "nvidia" | "ovh" | "kilo";
+  /** Escadinha: começa pela melhor IA grátis e desce sozinha se ela falhar. Desligada, usa só o provedor escolhido e as reservas. */
+  escada?: boolean;
   fallbackEnabled?: boolean;
   taskProviders?: Partial<Record<"analysis" | "chat", AiConfig["provider"]>>;
   baseUrl: string;
@@ -220,4 +222,4 @@ export interface PublicSettings {
   ownerName: string;
 }
 
-export type KeyName = "gemini" | "fish" | "voicestudio" | "serpapi" | "serper" | "groq" | "openrouter" | "moonshot" | "custom" | "elevenlabs" | "lmnt" | "tavily" | "searchapi";
+export type KeyName = "gemini" | "fish" | "voicestudio" | "serpapi" | "serper" | "groq" | "openrouter" | "moonshot" | "coarena" | "nvidia" | "custom" | "elevenlabs" | "lmnt" | "tavily" | "searchapi";

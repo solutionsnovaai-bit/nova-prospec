@@ -1,19 +1,17 @@
 "use client";
 import { Loader2, MessageCircle } from "lucide-react";
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useState, type CSSProperties } from "react";
 import { fillMessage } from "@/lib/client";
 import { waLink, WEBSITE_LABEL } from "@/lib/phone";
 import { PAIN_LABEL } from "@/lib/score";
 import { STATUS_LABEL, type Lead, type LeadStatus, type PainKey } from "@/lib/types";
+import Boneco from "./Boneco";
 
-export function Score({ value, temp }: { value: number; temp: Lead["temperature"] }) {
+/** A nota de oportunidade num anel: quanto mais cheio, melhor a chance. */
+export function Score({ value, temp, big }: { value: number; temp: Lead["temperature"]; big?: boolean }) {
   return (
-    <span className={`score ${temp}`} title={`Oportunidade ${value}/100 (${temp})`}>
-      <span className="n">{value}</span>
-      <span className="track" aria-hidden>
-        <span className="fill" style={{ width: `${value}%`, display: "block" }} />
-      </span>
+    <span className={`anel ${temp} ${big ? "big" : ""}`} style={{ "--p": value } as CSSProperties} title={`Oportunidade ${value} de 100 (${temp})`} role="img" aria-label={`Oportunidade ${value} de 100, ${temp}`}>
+      <b>{value}</b>
     </span>
   );
 }
@@ -22,7 +20,7 @@ export function Pains({ pains, max = 3 }: { pains: PainKey[]; max?: number }) {
   if (!pains.length) return <span className="muted">—</span>;
   const shown = pains.slice(0, max);
   return (
-    <span className="chips" style={{ gap: 4, flexWrap: "nowrap", overflow: "hidden" }}>
+    <span className="dores">
       {shown.map((p) => (
         <span key={p} className={`pill ${p === "sem_site" || p === "site_fraco" ? "accent" : ""}`}>
           {PAIN_LABEL[p]}
@@ -150,25 +148,12 @@ export function Count({ n }: { n: number }) {
   return <>{new Intl.NumberFormat("pt-BR").format(v)}</>;
 }
 
-/** Carregando: o cérebro do logo pulsa dentro de um anel que gira. */
+/** Carregando: a Nova pensa enquanto a tela chega. */
 export function BrainLoader({ label = "Carregando" }: { label?: string }) {
-  // sai da página (que anima com transform) e fica fixo no centro da área de conteúdo, em qualquer tela
-  const [host, setHost] = useState<Element | null>(null);
-  useEffect(() => setHost(document.querySelector(".app") ?? document.body), []);
-  const ui = (
-    <div className="brainload" role="status" aria-label={label}>
-      <div className="b">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo-mark.webp" alt="" />
-        <i className="bl-flare" />
-        <i className="bl-orbit" />
-      </div>
-    </div>
-  );
   return (
-    <>
-      <div className="brainload-spacer" aria-hidden />
-      {host ? createPortal(ui, host) : null}
-    </>
+    <div className="carrega" role="status" aria-label={label}>
+      <Boneco tam={190} estado="pensando" sombra={0.45} />
+      <span className="pontos" aria-hidden><i /><i /><i /></span>
+    </div>
   );
 }

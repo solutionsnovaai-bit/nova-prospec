@@ -1,15 +1,18 @@
 "use client";
-import { Download, Search, SlidersHorizontal } from "lucide-react";
+import { Download, LayoutList, Search, SlidersHorizontal, SquareKanban, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import { Abordar } from "@/components/Abordar";
 import { MATRIX_FILTER, nicheLabel } from "@/components/PainMatrix";
+import Pilula from "@/components/Pilula";
 import { Pains, Score, Spinner, StatusPill, toast, WebLabel } from "@/components/ui";
 import { api, fmt, relTime, useLeads, leadPlace } from "@/lib/client";
 import { COUNTRIES, REGION_LABEL, countryByPhone, type Region } from "@/lib/countries";
 import { PAIN_LABEL, PAIN_ORDER } from "@/lib/score";
 import { STATUS_LABEL, STATUS_ORDER, type Lead, type LeadStatus, type PainKey } from "@/lib/types";
 
+type Vista = "abordar" | "lista" | "funil";
 const KANBAN: LeadStatus[] = ["novo", "qualificado", "demo", "abordado", "respondeu", "negociando", "reuniao", "fechado"];
 
 function LeadsInner() {
@@ -21,10 +24,17 @@ function LeadsInner() {
   const [pains, setPains] = useState<string[]>(sp.get("dor") ? [sp.get("dor")!] : []);
   const [nicho, setNicho] = useState(sp.get("nicho") ?? "");
   const [onlyMobile, setOnlyMobile] = useState(false);
-  const [minScore, setMinScore] = useState(0);
+  const [minScore, setMinScore] = useState(sp.get("quentes") ? 80 : 0);
   const [origem, setOrigem] = useState(sp.get("origem") ?? ""); // "", "br", "intl", região ou país
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [view, setView] = useState<"lista" | "funil">(sp.get("view") === "funil" ? "funil" : "lista");
+  const pedida = (): Vista => (sp.get("view") === "funil" ? "funil" : sp.get("view") === "lista" || ["status", "dor", "nicho", "origem", "quentes"].some((k) => sp.get(k)) ? "lista" : "abordar");
+  const [view, setVista] = useState<Vista>(pedida);
+  const setView = (v: Vista) => {
+    setVista(v);
+    window.history.replaceState(null, "", v === "abordar" ? "/leads" : `/leads?view=${v}`);
+  };
+  const veio = sp.toString();
+  useEffect(() => setVista(pedida()), [veio]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -133,43 +143,39 @@ function LeadsInner() {
   return (
     <>
       <div className="titlerow">
-        <div>
-          <h1>Leads</h1>
-          <div className="tabs" role="tablist" aria-label="Origem" style={{ margin: "12px 0 6px" }}>
-            {([["", "Todos"], ["br", "🇧🇷 Brasil"], ["intl", "🌎 Mundo"]] as const).map(([v, label]) => (
-              <button key={v} role="tab" aria-selected={origem === v || (v === "intl" && (origem.startsWith("r:") || (origem.length === 2 && origem !== "br")))} onClick={() => setOrigem(v)}>
-                {label} <span className="count">{v === "" ? all.length : all.filter((l) => (v === "br" ? !countryByPhone(l.phoneE164) : !!countryByPhone(l.phoneE164))).length}</span>
-              </button>
-            ))}
-          </div>
-          <div className="sub">
-            {isLoading ? <span className="skel" style={{ width: 220, height: 14 }} /> : <>{fmt.format(counts.todos)} na base · ordenados pela oportunidade</>}
-          </div>
+        <h1>Leads</h1>
+        <div className="troca grande" role="group" aria-label="Como ver">
+          <Pilula />
+          <button aria-pressed={view === "abordar"} onClick={() => setView("abordar")}><Zap size={16} /> Abordar</button>
+          <button aria-pressed={view === "lista"} onClick={() => setView("lista")}><LayoutList size={16} /> Lista</button>
+          <button aria-pressed={view === "funil"} onClick={() => setView("funil")}><SquareKanban size={16} /> Funil</button>
         </div>
-        <div className="actions">
-          <div className="tabs" style={{ borderBottom: 0 }} role="tablist" aria-label="Visualização">
-            <button role="tab" aria-selected={view === "lista"} onClick={() => setView("lista")}>Lista</button>
-            <button role="tab" aria-selected={view === "funil"} onClick={() => setView("funil")}>Funil</button>
-          </div>
-          <a className="btn sm" href={`/api/export${sel.size ? `?ids=${[...sel].map(encodeURIComponent).join(",")}` : ""}`}>
-            <Download size={14} strokeWidth={1.6} /> CSV
-          </a>
+        <div className="troca" role="group" aria-label="Origem">
+          {([["", "Todos"], ["br", "Brasil"], ["intl", "Mundo"]] as const).map(([v, label]) => (
+            <button key={v} aria-pressed={origem === v || (v === "intl" && (origem.startsWith("r:") || (origem.length === 2 && origem !== "br")))} onClick={() => setOrigem(v)}>
+              {label} <small>{v === "" ? all.length : all.filter((l) => (v === "br" ? !countryByPhone(l.phoneE164) : !!countryByPhone(l.phoneE164))).length}</small>
+            </button>
+          ))}
         </div>
       </div>
 
+      {view === "abordar" ? (
+        <Abordar leads={all} origem={origem === "br" ? "br" : origem ? "intl" : ""} />
+      ) : (<>
       <div className="filterbar">
-        <label className="field searchf" style={{ position: "relative" }}>
+        <label className="searchf">
           <span className="sr">Buscar</span>
-          <Search size={15} style={{ position: "absolute", left: 13, top: 12, color: "var(--muted)" }} />
-          <input className="input" style={{ paddingLeft: 36 }} placeholder="Buscar por nome, cidade, telefone ou @" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Search size={17} />
+          <input className="input" placeholder="Buscar por nome, cidade, telefone ou @" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
         <button className={`btn filterbtn ${filtersOpen ? "on" : ""}`} onClick={() => setFiltersOpen((v) => !v)} aria-expanded={filtersOpen}>
           <SlidersHorizontal size={15} strokeWidth={1.7} /> Filtros
           {activeFilters > 0 && <span className="badge">{activeFilters}</span>}
         </button>
         {activeFilters > 0 && (
-          <button className="btn ghost sm" onClick={() => { setNicho(""); setMinScore(0); setPains([]); setOnlyMobile(false); if (origem.startsWith("r:") || (origem.length === 2 && origem !== "br")) setOrigem("intl"); }}>Limpar</button>
+          <button className="btn ghost" onClick={() => { setNicho(""); setMinScore(0); setPains([]); setOnlyMobile(false); if (origem.startsWith("r:") || (origem.length === 2 && origem !== "br")) setOrigem("intl"); }}>Limpar</button>
         )}
+        <a className="btn" href={`/api/export${sel.size ? `?ids=${[...sel].map(encodeURIComponent).join(",")}` : ""}`} aria-label="Baixar planilha"><Download size={16} /> <span className="hide-phone">Planilha</span></a>
       </div>
       {filtersOpen && (
       <section className="panel filterdrawer" style={{ marginBottom: "var(--gap)" }}>
@@ -198,8 +204,8 @@ function LeadsInner() {
                 </optgroup>
               )}
             </select>
-            <select className="select" value={minScore} onChange={(e) => setMinScore(Number(e.target.value))} aria-label="Score mínimo">
-              <option value={0}>Qualquer score</option>
+            <select className="select" value={minScore} onChange={(e) => setMinScore(Number(e.target.value))} aria-label="Nota mínima">
+              <option value={0}>Qualquer nota</option>
               <option value={55}>Morno ou quente (55+)</option>
               <option value={80}>Só quentes (80+)</option>
               <option value={90}>Os melhores (90+)</option>
@@ -224,7 +230,7 @@ function LeadsInner() {
 
       {view === "lista" ? (
         <section className="panel">
-          <div className="tabs" style={{ padding: "0 20px" }} role="tablist" aria-label="Status">
+          <div className="tabs" role="tablist" aria-label="Status">
             {(["todos", ...STATUS_ORDER] as const).map((s) => (
               <button key={s} role="tab" aria-selected={status === s} onClick={() => setStatus(s)}>
                 {s === "todos" ? "Todos" : STATUS_LABEL[s]}
@@ -236,7 +242,7 @@ function LeadsInner() {
             <input type="checkbox" className="cbx" checked={allSel} onChange={() => setSel(allSel ? new Set() : new Set(rows.map((r) => r.id)))} aria-label="Selecionar todos" />
             <span>Negócio</span>
             <span className="c-pains">Dores</span>
-            <span>Score</span>
+            <span>Nota</span>
             <span className="c-web">Presença</span>
             <span className="c-phone">Telefone</span>
             <span className="c-act">Status</span>
@@ -303,14 +309,16 @@ function LeadsInner() {
         </div>
       )}
 
-      {sel.size > 0 && (
+      </>)}
+
+      {view !== "abordar" && sel.size > 0 && (
         <div className="sel-bar">
           <span className="dim" style={{ marginRight: "auto" }}>{sel.size} selecionados</span>
           {busy && <Spinner />}
           <button className="btn sm" disabled={busy} onClick={findIg} title="1 crédito de busca por lead (máx. 10)">
             Procurar Instagram
           </button>
-          <select className="select" style={{ height: 28, width: 170, fontSize: 12 }} value="" onChange={(e) => e.target.value && bulk("status", e.target.value as LeadStatus)} disabled={busy} aria-label="Mover para">
+          <select className="select" style={{ width: 180 }} value="" onChange={(e) => e.target.value && bulk("status", e.target.value as LeadStatus)} disabled={busy} aria-label="Mover para">
             <option value="">Mover para…</option>
             {STATUS_ORDER.map((s) => (
               <option key={s} value={s}>{STATUS_LABEL[s]}</option>

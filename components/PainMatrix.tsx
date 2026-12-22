@@ -56,15 +56,15 @@ export function PainMatrix({ leads }: { leads: Lead[] }) {
             {COLS.map((c) => {
               const n = ls.filter(c.has).length;
               const pct = Math.round((n / ls.length) * 100);
-              const a = n ? 0.1 + (pct / 100) * 0.62 : 0;
+              const a = n ? 0.1 + (pct / 100) * 0.9 : 0;
               return (
                 <td
                   key={c.key}
                   title={`${n} de ${ls.length} (${pct}%)`}
                   onClick={() => n && router.push(`/leads?nicho=${encodeURIComponent(name)}&dor=${c.key}`)}
                   style={{
-                    background: n ? `rgba(214, 178, 94, ${a.toFixed(3)})` : "#19181c",
-                    color: pct >= 60 ? "#1a1408" : n ? "var(--text)" : "var(--muted)",
+                    background: n ? `color-mix(in oklab, var(--ouro) ${Math.round(a * 100)}%, var(--pino))` : "var(--pino)",
+                    color: pct >= 60 ? "var(--ouro-tinta)" : n ? "var(--tinta)" : "var(--fraco)",
                     cursor: n ? "pointer" : "default",
                   }}
                 >

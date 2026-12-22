@@ -1,6 +1,7 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import Pilula from "@/components/Pilula";
 import { RadarView } from "@/components/RadarView";
 
 function Radar() {
@@ -9,9 +10,13 @@ function Radar() {
   const mundo = sp.get("mundo") === "1";
   return (
     <>
-      <div className="tabs radar-switch" role="tablist" aria-label="Onde buscar">
-        <button role="tab" aria-selected={!mundo} onClick={() => router.replace("/radar")}>🇧🇷 Brasil</button>
-        <button role="tab" aria-selected={mundo} onClick={() => router.replace("/radar?mundo=1")}>🌎 Mundo</button>
+      <div className="titlerow">
+        <h1>Radar</h1>
+        <div className="troca grande" role="group" aria-label="Onde buscar">
+          <Pilula />
+          <button aria-pressed={!mundo} onClick={() => router.replace("/radar")}>Brasil</button>
+          <button aria-pressed={mundo} onClick={() => router.replace("/radar?mundo=1")}>Mundo</button>
+        </div>
       </div>
       <RadarView key={mundo ? "mundo" : "br"} intl={mundo} />
     </>

@@ -79,89 +79,32 @@ export default function LeadPage() {
 
   return (
     <>
-      <Link href="/leads" className="muted" style={{ display: "inline-flex", gap: 6, alignItems: "center", marginBottom: 12 }}>
-        <ArrowLeft size={14} /> Leads
-      </Link>
+      <Link href="/leads?view=lista" className="volta"><ArrowLeft size={16} /> Leads</Link>
 
-      <section className="panel" style={{ marginBottom: "var(--gap)" }}>
-        <div className="panel-b" style={{ paddingTop: 18, display: "flex", gap: 16, justifyContent: "space-between", flexWrap: "wrap", alignItems: "flex-start" }}>
-          <div style={{ minWidth: 0, flex: "1 1 320px" }}>
-            <h1 style={{ fontSize: 22, lineHeight: "28px", margin: 0, fontWeight: 600 }}>{l.name}</h1>
-            <div className="dim" style={{ marginTop: 4 }}>
-              {leadPlace(l).flag} {[l.category, l.district, l.city].filter(Boolean).join(" · ")}
-              {l.rating ? <> · <span className="num">{l.rating.toFixed(1)}</span> com <span className="num">{fmt.format(l.reviews ?? 0)}</span> avaliações</> : null}
-            </div>
-            <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 12, flexWrap: "wrap" }}>
-              <Score value={l.score} temp={l.temperature} />
-              <span className="chip place-chip" title="País e moeda do trabalho">{leadPlace(l).flag} {leadPlace(l).name} · {leadPlace(l).currency}</span>
-              <Pains pains={l.pains} max={6} />
-            </div>
+      <section className="panel ficha-topo">
+        <Score value={l.score} temp={l.temperature} big />
+        <div>
+          <h1>{l.name}</h1>
+          <p className="dim" style={{ margin: "6px 0 12px" }}>
+            {[l.category, l.district, l.city].filter(Boolean).join(" · ")}
+            {l.rating ? <> · nota {l.rating.toFixed(1)} em {fmt.format(l.reviews ?? 0)} avaliações</> : null}
+          </p>
+          <div className="chips">
+            <span className="pill line" title="País e moeda do trabalho">{leadPlace(l).flag} {leadPlace(l).name}, {leadPlace(l).currency}</span>
+            <Pains pains={l.pains} max={6} />
           </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <select className="select" style={{ width: 150 }} value={l.status} onChange={(e) => patch({ status: e.target.value as LeadStatus })} aria-label="Status">
-              {STATUS_ORDER.map((s) => (
-                <option key={s} value={s}>{STATUS_LABEL[s]}</option>
-              ))}
-            </select>
-            {googleProfileUrl(l) && (
-              <a className="btn" href={googleProfileUrl(l)} target="_blank" rel="noreferrer"><MapPin size={14} strokeWidth={1.6} /> Perfil no Google</a>
-            )}
-            <button className="btn icon danger" onClick={remove} aria-label="Apagar lead"><Trash2 size={15} strokeWidth={1.6} /></button>
-          </div>
+        </div>
+        <div className="chips">
+          <select className="select" style={{ width: 178 }} value={l.status} onChange={(e) => patch({ status: e.target.value as LeadStatus })} aria-label="Etapa">
+            {STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+          </select>
+          {googleProfileUrl(l) && <a className="btn" href={googleProfileUrl(l)} target="_blank" rel="noreferrer"><MapPin size={16} /> Google</a>}
+          <button className="btn icon danger" onClick={remove} aria-label="Apagar lead"><Trash2 size={17} /></button>
         </div>
       </section>
 
       <div className="grid g-2-1" style={{ alignItems: "start" }}>
         <div className="stack">
-          <section className="panel">
-            <div className="panel-h">
-              <h2>Análise da IA</h2>
-              <div style={{ display: "flex", gap: 8 }}>
-                <button className="btn sm" disabled={!!busy || isSample} onClick={() => analyze(true)} title="Pesquisa o negócio na internet antes de analisar">
-                  {busy === "iaweb" ? <Spinner size={12} /> : <Search size={13} strokeWidth={1.6} />} Com pesquisa web
-                </button>
-                <button className="btn sm gold" disabled={!!busy || isSample} onClick={() => analyze(false)}>
-                  {busy === "ia" ? <Spinner size={12} /> : <Bot size={13} strokeWidth={1.6} />} {l.ai ? "Refazer" : "Analisar"}
-                </button>
-              </div>
-            </div>
-            <div className="panel-b">
-              {l.ai ? (
-                <div style={{ display: "grid", gap: 14, fontSize: 14, lineHeight: "22px" }}>
-                  <p style={{ margin: 0 }}>{l.ai.resumo}</p>
-                  <div>
-                    <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>Dores</div>
-                    <ul style={{ margin: 0, paddingLeft: 18 }}>{l.ai.dores.map((d, i) => <li key={i}>{d}</li>)}</ul>
-                  </div>
-                  <div style={{ borderTop: "1px solid var(--rule)", paddingTop: 14 }}>
-                    <div className="muted" style={{ fontSize: 12 }}>Peça para mostrar</div>
-                    <div style={{ fontWeight: 600, marginTop: 2 }}><span className="gold">{l.ai.projeto.tipo}</span> — {l.ai.projeto.titulo}</div>
-                    <div className="dim" style={{ marginTop: 2 }}>{l.ai.projeto.porque}</div>
-                    <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>{l.ai.projeto.elementos.map((d, i) => <li key={i}>{d}</li>)}</ul>
-                  </div>
-                  <div className="kv">
-                    <dt>Oferecer depois</dt><dd>{l.ai.ofertas.join(" → ") || "—"}</dd>
-                    <dt>Ângulo</dt><dd>{l.ai.abordagem || "—"}</dd>
-                    <dt>Prioridade</dt><dd>{l.ai.prioridade}</dd>
-                  </div>
-                  {l.ai.objecoes?.length ? (
-                    <div>
-                      <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>Se ele disser…</div>
-                      <ul style={{ margin: 0, paddingLeft: 18 }}>{l.ai.objecoes.map((d, i) => <li key={i}>{d}</li>)}</ul>
-                    </div>
-                  ) : null}
-                  <div className="muted" style={{ fontSize: 12 }}>{l.ai.model} · {relTime(l.ai.at)}</div>
-                </div>
-              ) : (
-                <div className="empty">
-                  <span>
-                    {isSample ? "Lead de exemplo: a IA só analisa leads reais." : "Ainda sem análise."} Sugestão automática: <b>{sug.tipo}</b> — {sug.titulo}.
-                  </span>
-                </div>
-              )}
-            </div>
-          </section>
-
           <section className="panel">
             <div className="panel-h"><h2>Abordagem</h2><span className="meta">{win.now ? <span className="pos">bom horário agora · </span> : null}melhor horário: {win.label}</span></div>
             <div className="panel-b" style={{ display: "grid", gap: 12 }}>
@@ -184,6 +127,55 @@ export default function LeadPage() {
                   Pediu para não receber
                 </label>
               </div>
+            </div>
+          </section>
+
+          <section className="panel">
+            <div className="panel-h">
+              <h2>Análise da IA</h2>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button className="btn sm" disabled={!!busy || isSample} onClick={() => analyze(true)} title="Pesquisa o negócio na internet antes de analisar">
+                  {busy === "iaweb" ? <Spinner size={12} /> : <Search size={13} strokeWidth={1.6} />} Com pesquisa web
+                </button>
+                <button className="btn sm gold" disabled={!!busy || isSample} onClick={() => analyze(false)}>
+                  {busy === "ia" ? <Spinner size={12} /> : <Bot size={13} strokeWidth={1.6} />} {l.ai ? "Refazer" : "Analisar"}
+                </button>
+              </div>
+            </div>
+            <div className="panel-b">
+              {l.ai ? (
+                <div style={{ display: "grid", gap: 14, lineHeight: 1.55 }}>
+                  <p style={{ margin: 0 }}>{l.ai.resumo}</p>
+                  <div>
+                    <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>Dores</div>
+                    <ul style={{ margin: 0, paddingLeft: 18 }}>{l.ai.dores.map((d, i) => <li key={i}>{d}</li>)}</ul>
+                  </div>
+                  <div style={{ borderTop: "1px solid var(--rule)", paddingTop: 14 }}>
+                    <div className="muted" style={{ fontSize: 12 }}>Peça para mostrar</div>
+                    <div style={{ fontWeight: 600, marginTop: 2 }}><span className="gold">{l.ai.projeto.tipo}</span>: {l.ai.projeto.titulo}</div>
+                    <div className="dim" style={{ marginTop: 2 }}>{l.ai.projeto.porque}</div>
+                    <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>{l.ai.projeto.elementos.map((d, i) => <li key={i}>{d}</li>)}</ul>
+                  </div>
+                  <div className="kv">
+                    <dt>Oferecer depois</dt><dd>{l.ai.ofertas.join(" → ") || "—"}</dd>
+                    <dt>Ângulo</dt><dd>{l.ai.abordagem || "—"}</dd>
+                    <dt>Prioridade</dt><dd>{l.ai.prioridade}</dd>
+                  </div>
+                  {l.ai.objecoes?.length ? (
+                    <div>
+                      <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>Se ele disser…</div>
+                      <ul style={{ margin: 0, paddingLeft: 18 }}>{l.ai.objecoes.map((d, i) => <li key={i}>{d}</li>)}</ul>
+                    </div>
+                  ) : null}
+                  <div className="muted" style={{ fontSize: 12 }}>{l.ai.model} · {relTime(l.ai.at)}</div>
+                </div>
+              ) : (
+                <div className="empty">
+                  <span>
+                    {isSample ? "Lead de exemplo: a IA só analisa leads reais." : "Ainda sem análise."} Sugestão automática: <b>{sug.tipo}</b>, {sug.titulo}.
+                  </span>
+                </div>
+              )}
             </div>
           </section>
 
@@ -234,8 +226,8 @@ export default function LeadPage() {
               <div className="hr" />
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <input className="input" style={{ flex: "1 1 140px" }} placeholder="@ do Instagram" value={ig} onChange={(e) => setIg(e.target.value)} />
-                <button className="btn sm" style={{ height: 34 }} disabled={ig.replace(/^@/, "") === (l.instagram?.handle ?? "")} onClick={() => patch({ instagramHandle: ig }, "Instagram salvo")}>Salvar</button>
-                <button className="btn sm" style={{ height: 34 }} disabled={!!busy || isSample} onClick={findIg} title="Gasta 1 crédito de busca">
+                <button className="btn sm" disabled={ig.replace(/^@/, "") === (l.instagram?.handle ?? "")} onClick={() => patch({ instagramHandle: ig }, "Instagram salvo")}>Salvar</button>
+                <button className="btn sm" disabled={!!busy || isSample} onClick={findIg} title="Gasta 1 crédito de busca">
                   {busy === "ig" ? <Spinner size={12} /> : <Search size={13} strokeWidth={1.6} />} Procurar
                 </button>
               </div>

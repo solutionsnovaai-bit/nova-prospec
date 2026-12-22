@@ -235,11 +235,13 @@ export async function copilot(history: { role: "user" | "assistant"; content: st
   const messages: ChatMessage[] = [{ role: "system", content: systemPrompt(ownerName || "Victor") }, ...history.slice(-12).map(m => ({ ...m, content: m.content.slice(0, 6000) }))];
   const steps: { tool: string; args: Record<string, unknown>; ok: boolean }[] = [];
   const touched = new Set<string>();
-  const deadline = Date.now() + 50000;
+  const deadline = Date.now() + 150000;
+  let quem: string | undefined; // a IA que começou segue até o fim, se continuar respondendo
   let searches = 0;
   let calls = 0;
   for (let i = 0; i < 6 && Date.now() < deadline - 2000; i++) {
-    const r = await chat({ task: "chat", messages, tools: TOOLS, temperature: 0.7, maxTokens: 2400, deadline });
+    const r = await chat({ task: "chat", messages, tools: TOOLS, temperature: 0.7, maxTokens: 2400, deadline, preferida: quem });
+    quem = r.degrau ?? quem;
     if (!r.toolCalls.length) {
       return { reply: r.content || "Pronto.", steps, leadIds: [...touched], model: r.model };
     }

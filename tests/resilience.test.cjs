@@ -8,7 +8,7 @@ Module._load = function(id, ...args) { if (id === 'server-only') return {}; retu
 require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop:true } }).outputText, filename);
 let settings;
 require.cache[require.resolve('../lib/settings.ts')] = { exports: { getSettings: async () => settings, getKey: async (k,s=settings) => s.keys[k] } };
-const {chat}=require('../lib/ai.ts');
+const {chat,ESCADA,acordaTodas}=require('../lib/ai.ts');
 const {generateSpeech,transcribeSpeech,studioEndpoint}=require('../lib/speech.ts');
 const {computePains}=require('../lib/score.ts');
 const {sameBusiness}=require('../lib/lead-identity.ts');
@@ -74,3 +74,11 @@ test('Fish does not retry partial audio failures or timeouts',async()=>{
     assert.equal(calls,1);
   }
 });
+
+// ---- escadinha: da melhor para a menor, sem o usuário perceber ----
+const escada=(keys)=>{reset();acordaTodas();settings.keys=keys;settings.ai.escada=true;};
+test('escada starts with the strongest configured model',async()=>{escada({coarena:'c',gemini:'m',groq:'g'});const ids=[];global.fetch=async(u,o)=>{ids.push(JSON.parse(o.body).model);return good()};const r=await chat({task:'chat',messages:[]});assert.equal(ids[0],'gpt-6-2-sol');assert.equal(r.degrau,'coarena:gpt-6-2-sol');});
+test('escada skips providers without key and still answers with open ones',async()=>{escada({});const urls=[];global.fetch=async(u,o)=>{urls.push(u);assert.equal(o.headers.Authorization,undefined);return good()};assert.equal((await chat({task:'chat',messages:[]})).provider,'ovh');assert.equal(urls.length,1);});
+test('escada steps down on failure and lets the failed one rest',async()=>{escada({coarena:'c',gemini:'m'});const ids=[];global.fetch=async(u,o)=>{const m=JSON.parse(o.body).model;ids.push(m);return m==='gpt-6-2-sol'?new Response('',{status:429}):good()};await chat({task:'chat',messages:[]});await chat({task:'chat',messages:[]});assert.deepEqual(ids,['gpt-6-2-sol','gemini-4-hydrogen','gemini-4-hydrogen']);});
+test('escada keeps the same model through the conversation',async()=>{escada({coarena:'c',groq:'g'});const ids=[];global.fetch=async(u,o)=>{ids.push(JSON.parse(o.body).model);return good()};await chat({task:'chat',messages:[],preferida:'groq:openai/gpt-oss-120b'});assert.equal(ids[0],'openai/gpt-oss-120b');});
+test('every step of the ladder belongs to a known provider and there is no paid Moonshot',()=>{for(const l of Object.values(ESCADA))for(const d of l){assert.notEqual(d.provider,'moonshot');assert.ok(d.model&&d.seg>0);}});

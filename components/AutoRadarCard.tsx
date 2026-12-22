@@ -1,5 +1,4 @@
 "use client";
-import { Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, relTime } from "@/lib/client";
 import { Spinner, toast } from "./ui";
@@ -34,31 +33,23 @@ export function AutoRadarCard({ onSaved }: { onSaved?: () => void }) {
     }
   };
   return (
-    <section className="panel autoradar">
-      <div className="panel-b" style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", paddingTop: 16 }}>
-        <span className={`ar-dot ${st.enabled ? "on" : ""}`} aria-hidden />
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div className="name" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Sparkles size={15} strokeWidth={1.6} /> Radar automático {st.enabled ? "ligado" : "desligado"}
-          </div>
-          <div className="sub">
-            Toda segunda às 8h: {st.perDayBr} buscas no Brasil e {st.perDayIntl} no exterior, salva só quem passa de {st.min}. Pula a semana se já tiver mais de {st.maxQueue} quentes esperando
-            {fila !== null ? ` (hoje: ${fila})` : ""}.
+    <section className="panel auto">
+      <header>
+        <button className="liga" role="switch" aria-checked={st.enabled} disabled={busy} onClick={() => set({ enabled: !st.enabled })} aria-label="Radar automático"><i /></button>
+        <div>
+          <h2>Radar automático</h2>
+          <p className="dim">
+            {st.enabled ? `Toda segunda às 8h: ${st.perDayBr} buscas no Brasil e ${st.perDayIntl} no mundo, só salva nota acima de ${st.min}.` : "Desligado. Ligue para ele buscar sozinho toda segunda às 8h."}
+            {st.enabled && ` Pula a semana se houver mais de ${st.maxQueue} quentes esperando${fila !== null ? ` (hoje: ${fila})` : ""}.`}
             {last ? ` Última rodada ${relTime(last.at)}: ${last.searches.length ? `${saved} quentes em ${last.searches.length} buscas` : last.scope}.` : ""}
-          </div>
+          </p>
         </div>
-        <button className="btn sm" disabled={busy} onClick={() => set({ enabled: !st.enabled })}>
-          {st.enabled ? "Desligar" : "Ligar"}
-        </button>
-        <button className="btn sm" disabled={busy} onClick={() => window.confirm("Buscar engenharia, construtora e reformas gasta até 4 buscas grátis. Continuar?") && set({ run: "obra" })}>
-          {busy ? <Spinner size={13} /> : null} Engenharia agora
-        </button>
-        <button className="btn sm" disabled={busy} onClick={() => window.confirm("Buscar agora no Brasil gasta até 4 buscas grátis. Continuar?") && set({ run: "br" })}>
-          {busy ? <Spinner size={13} /> : null} Brasil agora
-        </button>
-        <button className="btn sm gold" disabled={busy} onClick={() => window.confirm("Buscar agora no Mundo gasta até 6 buscas grátis. Continuar?") && set({ run: "intl" })}>
-          {busy ? <Spinner size={13} /> : null} Mundo agora
-        </button>
+      </header>
+      <div className="auto-ja">
+        <span className="dim">{busy ? <><Spinner size={14} /> Buscando</> : "Rodar agora"}</span>
+        <button className="btn" disabled={busy} onClick={() => window.confirm("Buscar agora no Brasil gasta até 4 buscas grátis. Continuar?") && set({ run: "br" })}>Brasil</button>
+        <button className="btn" disabled={busy} onClick={() => window.confirm("Buscar agora no mundo gasta até 6 buscas grátis. Continuar?") && set({ run: "intl" })}>Mundo</button>
+        <button className="btn" disabled={busy} onClick={() => window.confirm("Buscar engenharia, construtora e reformas gasta até 4 buscas grátis. Continuar?") && set({ run: "obra" })}>Engenharia</button>
       </div>
       {last && (
         <div className="ar-log">

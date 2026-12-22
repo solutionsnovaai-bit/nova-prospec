@@ -3,7 +3,7 @@ import { copilot } from "@/lib/agent";
 import { body, fail, ok } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 200;
 
 export async function POST(req: Request) {
   const g = await guard();
