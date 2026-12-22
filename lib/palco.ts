@@ -52,8 +52,11 @@ vec2 f=(e1.xy+e2.xy)*.5;vec2 k=(m-f)/vec2(L*.3,A*.3);float g=exp(-dot(k,k));m.x-
 if(m.x<0.||m.x>1.||m.y<0.||m.y>1.){gl_FragColor=vec4(0.);return;}vec4 z=texture2D(C,m);z=olho(m,e1,z);z=olho(m,e2,z);gl_FragColor=z;}`;
 export type Ator = { id: string; cv: HTMLCanvasElement; estado: Estado; desde: number; vivo: boolean; vis: boolean; pintado: boolean; sx: number; sy: number; sombra: number };
 const TAM = 512;
+/* As artes ficam guardadas: se a placa de vídeo falhar, a pelúcia continua se mexendo no desenho comum do navegador. */
+const artes = new Map<string, HTMLImageElement>();
+const vale = (o: Pose) => { for (const k in o) if (!Number.isFinite(o[k as keyof Pose])) o[k as keyof Pose] = 0; return o; };
 class Palco {
-  gl: WebGLRenderingContext | null = null; cv!: HTMLCanvasElement; u: Record<string, WebGLUniformLocation | null> = {}; tx = new Map<string, WebGLTexture>(); pend = new Map<string, Promise<void>>(); atores = new Set<Ator>(); raf = 0; px = 0; py = 0; calmo = false; ok = false;
+  gl: WebGLRenderingContext | null = null; cv!: HTMLCanvasElement; u: Record<string, WebGLUniformLocation | null> = {}; tx = new Map<string, WebGLTexture>(); pend = new Map<string, Promise<void>>(); atores = new Set<Ator>(); raf = 0; px = 0; py = 0; calmo = false; ok = false; conferido = 0;
   constructor() {
     this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = TAM; this.calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const gl = this.cv.getContext('webgl', { premultipliedAlpha: true, alpha: true, preserveDrawingBuffer: true }); if (!gl) return; this.gl = gl;
@@ -61,25 +64,31 @@ class Palco {
     const pr = gl.createProgram()!; gl.attachShader(pr, sh(gl.VERTEX_SHADER, V)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, Fr)); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { this.gl = null; return; } gl.useProgram(pr);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); const a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
     for (const n of ['C', 'O', 'bx', 'e1', 'e2', 'm1', 'm2', 'rt', 'ti']) this.u[n] = gl.getUniformLocation(pr, n); gl.uniform1i(this.u.C, 0); gl.uniform1i(this.u.O, 1); gl.disable(gl.BLEND); this.ok = true;
-    this.cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.ok = false; for (const a of this.atores) { a.pintado = false; a.cv.getContext('2d')?.clearRect(0, 0, a.cv.width, a.cv.height); a.cv.style.background = `url(/nova/${a.id}a.webp) center/contain no-repeat, url(/nova/${a.id}.webp) center/contain no-repeat`; } setTimeout(refaz, 400); });
+    this.cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.cai(); });
     addEventListener('pointermove', e => { this.px = e.clientX; this.py = e.clientY; }, { passive: true }); this.px = innerWidth / 2; this.py = innerHeight / 2;
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.liga(); });
   }
+  cai() { if (!this.ok) return; this.ok = false; for (const a of this.atores) a.pintado = false; this.liga(); setTimeout(refaz, 400); }
   carrega(id: string) {
-    let p = this.pend.get(id); if (p) return p; const gl = this.gl!;
-    const uma = async (n: string) => { const im = new Image(); im.src = `/nova/${n}.webp`; await im.decode(); const t = gl.createTexture()!; gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); this.tx.set(n, t); };
+    let p = this.pend.get(id); if (p) return p; const gl = this.ok ? this.gl : null;
+    const uma = async (n: string) => { let im = artes.get(n); if (!im) { im = new Image(); im.src = `/nova/${n}.webp`; await im.decode(); artes.set(n, im); } if (!gl || !this.ok) return; const t = gl.createTexture()!; gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); this.tx.set(n, t); };
     p = Promise.all([uma(id), uma(id + 'a')]).then(() => { for (const a of this.atores) if (a.id === id) a.pintado = false; this.liga(); }).catch(() => { this.pend.delete(id); }); this.pend.set(id, p); return p;
   }
-  entra(a: Ator) { this.atores.add(a); if (this.ok) this.carrega(a.id); this.liga(); }
+  entra(a: Ator) { this.atores.add(a); this.carrega(a.id); this.liga(); }
   sai(a: Ator) { this.atores.delete(a); }
-  liga() { if (!this.raf && this.ok) this.raf = requestAnimationFrame(this.passo); }
+  liga() { if (!this.raf) this.raf = requestAnimationFrame(this.passo); }
   passo = (agora: number) => {
-    this.raf = 0; let mais = false; if (document.hidden || !this.ok) return; const gl = this.gl!;
-    for (const a of this.atores) { if (!a.vis || !this.tx.has(a.id + 'a') || !this.tx.has(a.id)) continue; const anda = !this.calmo && (a.vivo || a.estado === 'pensando' || a.estado === 'pronto' || a.estado === 'segue' || a.estado === 'ouvindo' || a.estado === 'falando'); if (anda) mais = true; if (anda || !a.pintado) { if (gl.isContextLost()) return; this.pinta(a, agora / 1000, anda); if (!a.pintado) a.cv.style.background = 'none'; a.pintado = true; } }
+    this.raf = 0; let mais = false; if (document.hidden) return;
+    for (const a of this.atores) {
+      const placa = this.ok && this.tx.has(a.id + 'a') && this.tx.has(a.id); if (!a.vis || (!placa && !(artes.has(a.id) && artes.has(a.id + 'a')))) continue;
+      const anda = !this.calmo && (a.vivo || a.estado === 'pensando' || a.estado === 'pronto' || a.estado === 'segue' || a.estado === 'ouvindo' || a.estado === 'falando'); if (anda) mais = true;
+      if (anda || !a.pintado) { this.pinta(a, agora / 1000, anda, placa); if (!a.pintado) a.cv.style.background = 'none'; a.pintado = true; }
+    }
     if (mais) this.liga();
   };
-  pinta(a: Ator, s: number, anda: boolean) {
-    const gl = this.gl!, i = B[a.id]; let [n, f, l, ps] = JEITO[a.id], per = 6, t = s / per + f;
+  pinta(a: Ator, s: number, anda: boolean, placa: boolean) {
+    if (!Number.isFinite(a.sx)) a.sx = 0; if (!Number.isFinite(a.sy)) a.sy = 0;
+    const i = B[a.id]; let [n, f, l, ps] = JEITO[a.id], per = 6, t = s / per + f;
     if (a.estado === 'pensando') { n = 'pensa'; per = 4.2; t = (s - a.desde) / per; ps = [.5, .93]; }
     let d = anda ? pose(n, t, l) : { rot: 0, yaw: 0, ox: 0, oy: 0, alto: 0, sq: 0, des: 0 }, e = anda ? pose(n, t - .022 * 6 / per, l) : d;
     if (a.estado === 'segue' && anda) {
@@ -88,20 +97,27 @@ class Palco {
     }
     if (anda && (a.estado === 'ouvindo' || a.estado === 'falando')) {
       /* Falando, ela troca de gesto a cada frase: inclina, concorda, dá um pulinho. Ouvindo, chega perto e balança com a voz de quem fala. */
-      const n = nivel(), u = s - a.desde, k = Math.min(1, u * 3), fa = a.estado === 'falando', fr = u / 2.3, g = Math.floor(fr) % 5, w = fr % 1, arco = Math.sin(Math.PI * Math.min(1, w * 1.25)), lado = [1, 0, -1, .4, -.6][g]; a.sx += ((fa ? lado * arco : .55 + .15 * Math.sin(s * .8)) - a.sx) * .1; a.sy += (n - a.sy) * .42;
+      const n = nivel() || 0, u = Math.max(0, s - a.desde), k = Math.min(1, u * 3), fa = a.estado === 'falando', fr = u / 2.3, g = Math.floor(fr) % 5, w = fr % 1, arco = Math.sin(Math.PI * Math.min(1, w * 1.25)), lado = [1, 0, -1, .4, -.6][g]; a.sx += ((fa ? lado * arco : .55 + .15 * Math.sin(s * .8)) - a.sx) * .1; a.sy += (n - a.sy) * .42;
       const sim = g === 1 ? Math.max(0, Math.sin(w * Math.PI * 6)) * arco : 0, [h, q] = fa && g === 3 ? pulo(w, .06, .5, .13) : fa && g === 4 ? pulo(w, .1, .34, .06) : [0, 0], cena = !fa ? Math.max(0, Math.sin(s * 5.2)) * (Math.sin(s * .9) > .86 ? 1 : 0) : 0;
       d = { rot: k * (fa ? 8.5 * lado * arco + 2 * Math.sin(s * 2.1) + a.sy * 2.6 * Math.sin(s * 9) : 7 + 2 * Math.sin(s * 1.3)), yaw: a.sx * .85, ox: a.sx, oy: fa ? -.2 + .7 * sim + .25 * Math.sin(s * 1.7) : -.45 + .6 * cena, alto: .022 + h + (fa ? a.sy * .05 : a.sy * .03 + .012 * Math.sin(s * 2)), sq: q + (fa ? .075 * a.sy * Math.sin(s * 15) + a.sy * .025 - .04 * sim : a.sy * .045 - .035 * cena) + .01 * Math.sin(s * 3), des: fa ? .02 * lado * arco : .012 * Math.sin(s * 1.1) }; e = { ...d, rot: d.rot * 1.18 };
     }
     if (a.estado === 'pronto') { const u = s - a.desde; if (u < 1.9) { const [h1, q1] = pulo(u / 6, .02, .15, .2), [h2, q2] = pulo(u / 6, .16, .13, .1); d = { ...d, alto: h1 + h2, sq: q1 + q2, rot: l * 7 * Math.sin(u * 5) * Math.exp(-u * 1.4), ox: 0, oy: -.3, yaw: 0, des: 0 }; e = { ...d, rot: d.rot * 1.25 }; } }
     let v = 1; if (anda) for (const p of ps) { const x = Math.abs((((t - p + .5) % 1) + 1) % 1 - .5) * per; if (x < .11) v = Math.min(v, .08 + .92 * ss(Math.min(1, x / .11))); }
-    const g = Math.PI / 180, [o1, o2] = i.o; gl.viewport(0, 0, TAM, TAM); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tx.get(a.id)!); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.tx.get(a.id + 'a')!);
+    vale(d); vale(e); const g = Math.PI / 180, [o1, o2] = i.o, gl = this.gl!;
+    if (placa) { gl.viewport(0, 0, TAM, TAM); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tx.get(a.id)!); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.tx.get(a.id + 'a')!);
     gl.uniform4f(this.u.bx, i.b[0], i.b[1], i.b[2], i.b[3]); gl.uniform4f(this.u.e1, o1[0], o1[1], o1[2], o1[4]); gl.uniform4f(this.u.e2, o2[0], o2[1], o2[2], o2[4]); gl.uniform4f(this.u.m1, d.yaw, d.sq, d.alto, d.des); gl.uniform4f(this.u.m2, d.ox, d.oy, v, 0); gl.uniform2f(this.u.rt, d.rot * .55 * g, e.rot * g); gl.uniform2f(this.u.ti, (o1[0] + o2[0]) / 2, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      /* Uma vez por segundo olha um ponto da barriga: se veio vazio, a placa falhou calada e a reserva assume na hora. */
+      if (s - this.conferido > 1) { this.conferido = s; const q = new Uint8Array(4); gl.readPixels(Math.round(((i.b[0] + i.b[2]) / 2 + d.des * (i.b[2] - i.b[0])) * TAM), Math.round((1 - (i.b[1] + i.b[3]) / 2 + d.alto * (i.b[3] - i.b[1])) * TAM), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, q); if (!q[3]) { placa = false; this.cai(); } } }
     const c = a.cv.getContext('2d')!, W = a.cv.width, H = a.cv.height; c.clearRect(0, 0, W, H);
     if (a.sombra > 0) { const L = (i.b[2] - i.b[0]) * W, rx = L * .33 * (1 - d.alto * 1.1), y = Math.min(H * .985, (i.b[3] + .012) * H), x = W / 2 + d.des * L; c.save(); c.translate(x, y); c.scale(1, .085); const gr = c.createRadialGradient(0, 0, 0, 0, 0, rx * 1.35); const k = a.sombra * Math.max(.25, 1 - d.alto * 3.2); gr.addColorStop(0, `rgba(2,16,10,${k})`); gr.addColorStop(.55, `rgba(2,16,10,${k * .45})`); gr.addColorStop(1, 'rgba(2,16,10,0)'); c.fillStyle = gr; c.beginPath(); c.arc(0, 0, rx * 1.35, 0, 7); c.fill(); c.restore(); }
-    c.imageSmoothingQuality = 'high'; c.drawImage(this.cv, 0, 0, W, H);
+    c.imageSmoothingQuality = 'high'; if (placa) return void c.drawImage(this.cv, 0, 0, W, H);
+    const L = i.b[2] - i.b[0], A = i.b[3] - i.b[1], cx = (i.b[0] + i.b[2]) / 2, y = (o1[1] + o2[1]) / 2 * H, base = artes.get(a.id), olhos = artes.get(a.id + 'a'); if (!base || !olhos) return;
+    c.save(); c.translate((cx + d.des * L) * W, (i.b[3] - d.alto * A) * H); c.rotate(d.rot * .75 * g); c.scale(1 - d.sq * .75, 1 + d.sq); c.translate(-cx * W, -i.b[3] * H); c.drawImage(base, 0, 0, W, H);
+    c.translate(d.ox * o1[2] * .2 * W, d.oy * o1[2] * .16 * H + y); c.scale(1, .55 + .45 * v); c.translate(0, -y); c.drawImage(olhos, 0, 0, W, H); c.restore();
   }
 }
 let P: Palco | null = null;
 /* Placa de vídeo caiu: monta outro palco e leva todo mundo junto. */
-function refaz() { const antes = P; P = new Palco(); if (antes) for (const a of antes.atores) P.entra(a); }
+let voltas = 0;
+function refaz() { const antes = P; P = new Palco(); if (antes) { cancelAnimationFrame(antes.raf); for (const a of antes.atores) P.entra(a); antes.atores.clear(); } if (!P.ok && voltas++ < 8) setTimeout(refaz, 4000); }
 export const palco = () => (P ??= new Palco());

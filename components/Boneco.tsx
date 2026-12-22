@@ -12,11 +12,11 @@ export default function Boneco({ id = 'nova', tam = 120, estado = 'jeito', vivo 
     const cv = ref.current!; const dpr = Math.min(devicePixelRatio || 1, 2); cv.width = cv.height = Math.min(1024, Math.round(tam * dpr));
     const p = palco(); const a: Ator = { id: k, cv, estado, desde: performance.now() / 1000, vivo, vis: false, pintado: false, sx: 0, sy: 0, sombra }; ator.current = a;
     /* A arte parada fica por baixo até o primeiro quadro animado, e volta sozinha se a placa de vídeo cair: a pelúcia nunca some. */
-    cv.style.background = `url(/nova/${k}a.webp) center/contain no-repeat, url(/nova/${k}.webp) center/contain no-repeat`; if (!p.ok) return;
-    const io = new IntersectionObserver(([e]) => { a.vis = e.isIntersecting; if (a.vis) p.liga(); }, { rootMargin: '80px' }); io.observe(cv); p.entra(a);
-    const pai = hover ? cv.closest<HTMLElement>('[data-vivo]') : null; const on = () => { a.vivo = true; p.liga(); }, off = () => { a.vivo = vivo; a.pintado = false; setTimeout(() => p.liga(), 0); };
+    cv.style.background = `url(/nova/${k}a.webp) center/contain no-repeat, url(/nova/${k}.webp) center/contain no-repeat`;
+    const io = new IntersectionObserver(([e]) => { a.vis = e.isIntersecting; if (a.vis) palco().liga(); }, { rootMargin: '80px' }); io.observe(cv); p.entra(a);
+    const pai = hover ? cv.closest<HTMLElement>('[data-vivo]') : null; const on = () => { a.vivo = true; palco().liga(); }, off = () => { a.vivo = vivo; a.pintado = false; setTimeout(() => palco().liga(), 0); };
     pai?.addEventListener('pointerenter', on); pai?.addEventListener('pointerleave', off); pai?.addEventListener('focusin', on); pai?.addEventListener('focusout', off);
-    return () => { io.disconnect(); p.sai(a); pai?.removeEventListener('pointerenter', on); pai?.removeEventListener('pointerleave', off); pai?.removeEventListener('focusin', on); pai?.removeEventListener('focusout', off); };
+    return () => { io.disconnect(); palco().sai(a); pai?.removeEventListener('pointerenter', on); pai?.removeEventListener('pointerleave', off); pai?.removeEventListener('focusin', on); pai?.removeEventListener('focusout', off); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [k, tam, hover, sombra]);
   useEffect(() => { const a = ator.current; if (!a) return; a.estado = estado; a.vivo = vivo; a.desde = performance.now() / 1000; a.pintado = false; palco().liga(); }, [estado, vivo]);
