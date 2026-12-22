@@ -80,6 +80,8 @@ export interface SiteAudit {
   platform?: string; // wordpress, wix, shopify, nuvemshop...
   ecommerce?: boolean;
   copyrightYear?: number;
+  dated?: string[]; // sinais de site antigo no código (tabela, jQuery 1, texto de exemplo…)
+  template?: string; // montador de modelo pronto (Elementor, Divi, WPBakery…)
   socials?: { instagram?: string; facebook?: string; tiktok?: string; whatsapp?: string };
   error?: string;
 }

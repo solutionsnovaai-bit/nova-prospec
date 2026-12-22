@@ -134,6 +134,13 @@ export const DIASPORA_SITE: Record<Exclude<SiteVariant, "ai"> | "nositeClean", s
   wa: "olhei o site da {empresa} e vi que não tem um jeito rápido de chamar vocês no WhatsApp por ele. Refaço sites assim em poucos dias pra visita virar cliente agendado.",
 };
 
+/** Engenharia, construtora e reformas no Brasil: o gancho segue o estado do site. */
+export const ENGENHARIA_SITE: Record<Exclude<SiteVariant, "ai">, string> = {
+  nosite: "não achei site da {empresa} no Google, e é por lá que muita empresa confere a construtora antes de pedir orçamento. Fiz há pouco um projeto de site pra uma empresa de engenharia, com as obras em destaque. Posso te mostrar como ficaria o de vocês?",
+  load: "tentei abrir o site da {empresa} e ele não carregou direito. Fiz há pouco um projeto de site pra uma empresa de engenharia, com as obras em destaque. Posso te mostrar como ficaria o de vocês?",
+  wa: "olhei o site da {empresa} e acho que ele não mostra o tamanho do trabalho de vocês. Fiz há pouco um projeto de site pra uma empresa de engenharia, com as obras em destaque. Posso te mostrar como ficaria o de vocês?",
+};
+
 const NO_SITE_KINDS = ["nenhum", "instagram", "facebook", "agregador", "whatsapp", "delivery"];
 
 /** Estado do site do lead (mesma regra da planilha): define qual mensagem vai. */

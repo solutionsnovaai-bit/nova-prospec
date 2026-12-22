@@ -1,6 +1,6 @@
 /** Catálogo de nichos: rótulo, grupo (decide o projeto ideal) e tags do OpenStreetMap. */
 
-export type NicheGroup = "juridico" | "consorcio" | "financeiro" | "consultoria" | "imobiliario" | "energia" | "saude_premium" | "educacao" | "veiculos" | "diaspora" | "comida" | "varejo" | "servico" | "saude" | "auto";
+export type NicheGroup = "juridico" | "consorcio" | "financeiro" | "consultoria" | "imobiliario" | "energia" | "saude_premium" | "educacao" | "veiculos" | "engenharia" | "diaspora" | "comida" | "varejo" | "servico" | "saude" | "auto";
 
 export interface Niche {
   id: string;
@@ -17,6 +17,9 @@ export interface Niche {
  * Ficam no topo da lista para o reconhecimento automático pegar o nicho certo primeiro.
  */
 export const TARGET_GROUPS: NicheGroup[] = ["juridico", "consorcio", "financeiro", "consultoria", "imobiliario", "energia", "saude_premium", "educacao", "veiculos", "diaspora"];
+
+/** Nichos em que a oferta é o site (sem site ou site fraco), e não a IA de agendamento. */
+export const SITE_GROUPS: NicheGroup[] = ["engenharia"];
 
 export const NICHES: Niche[] = [
   { id: "advocacia-trabalhista", label: "Advocacia trabalhista", group: "juridico", words: ["trabalhist", "employment law", "labor law", "laboral"], osm: ["office=lawyer"], q: "advogado trabalhista" },
@@ -42,6 +45,9 @@ export const NICHES: Niche[] = [
   { id: "autoescola", label: "Autoescola", group: "educacao", words: ["autoescola", "auto escola", "auto-escola", "cfc ", "driving school"], osm: ["amenity=driving_school"], q: "autoescola" },
   { id: "seminovos", label: "Revenda de seminovos", group: "veiculos", words: ["seminov", "multimarcas", "revenda de carro", "revenda de veícul", "concessionária", "concessionaria", "car dealer"], osm: ["shop=car"], q: "loja de carros seminovos" },
   { id: "energia-solar", label: "Energia solar", group: "energia", words: ["energia solar", "fotovolt", "solar install", "solar energy", "solar panel", "placas solares", "paneles solares", "panneaux solaires", "photovoltaik", "fotovoltaic", "太陽光", "태양광"], osm: ['shop][name~"solar",i'], q: "energia solar" },
+  { id: "engenharia", label: "Engenharia civil e obras", group: "engenharia", words: ["engenharia civil", "engenheiro civil", "empresa de engenharia", "consultor de engenharia", "engenharia e constru", "construções e engenharia", "gerenciamento de obra", "obras corporativas", "obras comerciais", "retrofit", "engenharia"], osm: ['office=engineer', 'office=company][name~"engenharia",i'], q: "empresa de engenharia civil" },
+  { id: "construtora", label: "Construtora", group: "engenharia", words: ["construtora", "empreiteir", "construção civil", "construcao civil", "empresa de construção", "empresa de construcao", "construções ltda", "incorporadora"], osm: ['office=construction_company', 'craft=builder', 'office=company][name~"construtora|empreiteira",i'], q: "construtora" },
+  { id: "reformas", label: "Reformas comerciais e corporativas", group: "engenharia", words: ["reformas comerciais", "reformas residenciais", "reformas em geral", "empresa de reforma", "reforma predial", "reformas prediais", "reformas e constru", "construções e reformas", "construcoes e reformas", "construção e reforma"], osm: ['office=company][name~"reforma",i', 'craft=builder'], q: "empresa de reformas comerciais" },
   { id: "hamburgueria", label: "Hamburgueria", group: "comida", words: ["hamburg", "burger", "lanche"], osm: ['amenity=fast_food][cuisine~"burger"', 'amenity=restaurant][cuisine~"burger"'] },
   { id: "pizzaria", label: "Pizzaria", group: "comida", words: ["pizza"], osm: ['amenity=restaurant][cuisine~"pizza"', 'amenity=fast_food][cuisine~"pizza"'] },
   { id: "lanchonete", label: "Lanchonete", group: "comida", words: ["lanchonete", "pastel", "salgad"], osm: ["amenity=fast_food"] },
@@ -97,6 +103,8 @@ export function caseLine(name: string, text: string, hint?: string) {
     return "montei uma IA que entrega consulta agendada todo dia pelo WhatsApp pra escritórios trabalhistas e previdenciários. Quantos desses clientes podiam estar na agenda de vocês?";
   if (g === "consorcio")
     return "montei uma IA que entrega lead de consórcio pronto todo dia pelo WhatsApp, direto pro consultor. Quantas dessas vendas podiam estar saindo daí?";
+  if (g === "engenharia")
+    return `vi a ${name} no Google e fiz há pouco um projeto de site pra uma empresa de engenharia, com as obras em destaque e o orçamento chegando pronto no WhatsApp. Posso te mostrar como ficaria o de vocês?`;
   if (g === "diaspora")
     return "montei uma IA que entrega cliente agendado todo dia pelo WhatsApp pra empresas brasileiras aí fora, sem ninguém encostar no celular. Quantos clientes brasileiros podiam estar na agenda de vocês?";
   if (g && TARGET_GROUPS.includes(g))
@@ -126,6 +134,7 @@ export const GROUP_PROJECT: Record<NicheGroup, { tipo: string; titulo: string }>
   energia: { tipo: "Assistente IA", titulo: "IA no WhatsApp que qualifica conta de luz e agenda visita técnica" },
   saude_premium: { tipo: "Assistente IA", titulo: "IA no WhatsApp que responde, qualifica e agenda avaliação" },
   educacao: { tipo: "Assistente IA", titulo: "IA no WhatsApp que responde interessados e agenda matrícula" },
+  engenharia: { tipo: "Site novo", titulo: "Site com as obras em destaque e orçamento chegando no WhatsApp" },
   veiculos: { tipo: "Assistente IA", titulo: "IA no WhatsApp que qualifica o comprador e agenda test drive" },
   diaspora: { tipo: "Assistente IA", titulo: "IA no WhatsApp que atende e agenda clientes brasileiros" },
   comida: { tipo: "Cardápio digital", titulo: "Cardápio digital com pedido no WhatsApp" },
@@ -145,6 +154,7 @@ const HOURS: Record<NicheGroup, { label: string; windows: [number, number][] }> 
   energia: { label: "8h às 11h ou 14h às 17h", windows: [[8, 11], [14, 17]] },
   saude_premium: { label: "11h às 13h ou 17h às 19h", windows: [[11, 13], [17, 19]] },
   educacao: { label: "10h às 12h ou 14h às 17h", windows: [[10, 12], [14, 17]] },
+  engenharia: { label: "8h às 10h ou 14h às 17h, fora do horário de visita em obra", windows: [[8, 10], [14, 17]] },
   veiculos: { label: "9h às 11h ou 14h às 17h", windows: [[9, 11], [14, 17]] },
   diaspora: { label: "horário comercial local", windows: [[9, 18]] },
   comida: { label: "14h às 17h, entre o almoço e o jantar", windows: [[14, 17]] },

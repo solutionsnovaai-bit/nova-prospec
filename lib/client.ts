@@ -1,8 +1,9 @@
 "use client";
 import useSWR, { mutate } from "swr";
 import { countryById, countryByPhone, langByPhone } from "./countries";
-import { CLEANING_RX, DIASPORA_SITE, intlMessage, siteVariant } from "./messages";
+import { CLEANING_RX, DIASPORA_SITE, ENGENHARIA_SITE, intlMessage, siteVariant } from "./messages";
 import { caseLine, greeting, guessNiche } from "./niches";
+import { isSiteOffer } from "./score";
 import type { Lead, ProviderUsage, PublicSettings } from "./types";
 
 export class ApiError extends Error {
@@ -84,7 +85,9 @@ export function fillMessage(tpl: string, l: Lead, signature?: string) {
   const intl = intlMessage(lang, l.name, variant, cleaning);
   if (intl) return intl; // fora do Brasil: mensagem pronta no idioma do país
   const projeto = l.ai?.projeto.tipo ? l.ai.projeto.tipo.toLowerCase() : "um site";
-  const caso = diaspora && variant !== "ai" ? DIASPORA_SITE[variant === "nosite" && cleaning ? "nositeClean" : variant].replaceAll("{empresa}", l.name) : caseLine(l.name, `${l.category ?? ""} ${l.name}`, l.niche);
+  const obra = lang === "pt" && isSiteOffer(l) ? siteVariant(l) : undefined;
+  const fraco = l.pains?.includes("site_fraco");
+  const caso = obra && (obra !== "ai" || fraco) ? ENGENHARIA_SITE[obra === "ai" ? "wa" : obra].replaceAll("{empresa}", l.name) : diaspora && variant !== "ai" ? DIASPORA_SITE[variant === "nosite" && cleaning ? "nositeClean" : variant].replaceAll("{empresa}", l.name) : caseLine(l.name, `${l.category ?? ""} ${l.name}`, l.niche);
   return tpl
     .replaceAll("{saud}", greeting())
     .replaceAll("{caso}", caso)

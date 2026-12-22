@@ -12,7 +12,7 @@ import { COUNTRIES, INTL_NICHES, REGION_LABEL, intlNicheId, intlQuery, type Regi
 import type { FoundPlace, SourceId } from "@/lib/types";
 
 type Src = "auto" | "serpapi" | "serper" | "searchapi" | "osm";
-const QUICK = ["advocacia-trabalhista", "advocacia-previdenciaria", "advocacia-bancaria", "advocacia", "odontologia", "estetica-premium", "energia-solar", "imobiliaria", "escola", "autoescola", "seminovos", "seguros", "credito", "contabilidade", "consorcio"];
+const QUICK = ["engenharia", "construtora", "reformas", "advocacia-trabalhista", "advocacia-previdenciaria", "advocacia-bancaria", "advocacia", "odontologia", "estetica-premium", "energia-solar", "imobiliaria", "escola", "autoescola", "seminovos", "seguros", "credito", "contabilidade", "consorcio"];
 
 export function RadarView({ intl = false }: { intl?: boolean }) {
   const { settings } = useSettings();

@@ -1,5 +1,5 @@
 import { productIdeas } from "./opportunities";
-import { GROUP_PROJECT, guessNiche, TARGET_GROUPS } from "./niches";
+import { GROUP_PROJECT, guessNiche, SITE_GROUPS, TARGET_GROUPS } from "./niches";
 import { normalizeIntlPhone, normalizePhone } from "./phone";
 import { regionTier } from "./regions";
 import type { Lead, PainKey } from "./types";
@@ -66,6 +66,16 @@ export function isTargetLead(l: Pick<Lead, "category" | "name" | "niche"> & { co
   return !!n && TARGET_GROUPS.includes(n.group);
 }
 
+/** Brasil: nicho em que se vende site (engenharia, construtora, reformas). A régua olha o estado do site. */
+export function isSiteOffer(l: Pick<Lead, "category" | "name" | "niche"> & { country?: string }) {
+  if (l.country && l.country !== "br") return false;
+  const n = guessNiche(`${l.category ?? ""} ${l.name}`, l.niche);
+  return !!n && SITE_GROUPS.includes(n.group);
+}
+
+/** Vai pra frente da fila: nicho de mensalidade ou nicho de venda de site. */
+export const isPriorityLead = (l: Pick<Lead, "category" | "name" | "niche"> & { country?: string }) => isTargetLead(l) || isSiteOffer(l);
+
 type Scorable = Pick<
   Lead,
   | "websiteKind"
@@ -101,6 +111,7 @@ export function computePains(l: Scorable): PainKey[] {
   if (!ownSite && l.websiteKind !== "construtor") p.add("sem_site");
   if (l.websiteKind === "construtor") p.add("site_fraco");
   if (ownSite && siteIsWeak(l.audit).length) p.add("site_fraco");
+  if (ownSite && isSiteOffer(l) && (l.audit?.dated?.length || l.audit?.template)) p.add("site_fraco");
 
   // Ausência de tag é indício sobre rastreamento, nunca prova de ausência de anúncios.
   if (l.audit?.ok && !l.audit.metaPixel && !l.audit.googleAds && !l.audit.googleTag) p.add("sem_trafego");
@@ -175,9 +186,24 @@ function siteScore(l: Scorable & { country?: string }, pains: PainKey[]) {
   return contactPts(l) + porte + rep + decisor + dor + ajuste;
 }
 
+/**
+ * Engenharia, construtora e reformas: a oferta é site. Contato 35 + porte 20 + reputação 5 + decisor 5 + dor de site 35.
+ * Construtora boa costuma ter poucas avaliações, então o porte sobe mais cedo que nos outros nichos.
+ * Sem site 35 · fora do ar, sem celular ou parado no tempo 32 · modelo pronto 24 · sem botão de WhatsApp 14 · site bom 0.
+ */
+function worksScore(l: Scorable, pains: PainKey[]) {
+  const r = l.reviews ?? 0;
+  const porte = r >= 30 ? 20 : r >= 10 ? 17 : r >= 4 ? 13 : r >= 1 ? 8 : 4;
+  const rep = (l.rating ?? 0) >= 4.5 ? 5 : (l.rating ?? 0) >= 4 ? 3 : 0;
+  const decisor = OWNER_HINT.test(l.name) || /\beng[ªº.]|engenheir[oa]/i.test(l.name) ? 5 : 0;
+  const velho = siteIsWeak(l.audit).length > 0 || !!l.audit?.dated?.length;
+  const dor = pains.includes("sem_site") ? 35 : velho ? 32 : pains.includes("site_fraco") ? 24 : pains.includes("sem_whatsapp") ? 14 : 0;
+  return contactPts(l) + porte + rep + decisor + dor;
+}
+
 export function computeScore(l: Scorable & { country?: string }, pains = computePains(l)) {
   const abroad = !!l.country && l.country !== "br";
-  let score = abroad ? siteScore(l, pains) : isTargetLead(l) ? targetScore(l, pains) : generalScore(l, pains);
+  let score = abroad ? siteScore(l, pains) : isSiteOffer(l) ? worksScore(l, pains) : isTargetLead(l) ? targetScore(l, pains) : generalScore(l, pains);
   // região só desempata: Brasil inteiro e exterior contam igual
   const tier = regionTier(`${l.district ?? ""} ${l.address ?? ""} ${l.city ?? ""}`) ?? regionTier(l.query);
   if (tier === "regional") score -= 3;
@@ -207,7 +233,7 @@ export function rescore<T extends Scorable>(l: T): T & Pick<Lead, "pains" | "sco
 export function suggestProject(l: Scorable & { pains?: PainKey[] }) {
   const pains = l.pains ?? computePains(l);
   const niche = guessNiche(`${l.category ?? ""} ${l.name}`, l.niche);
-  if (niche && TARGET_GROUPS.includes(niche.group)) return GROUP_PROJECT[niche.group];
+  if (niche && (TARGET_GROUPS.includes(niche.group) || SITE_GROUPS.includes(niche.group))) return GROUP_PROJECT[niche.group];
   if (pains.includes("site_fraco")) return { tipo: "Site novo", titulo: "Revisão do site com foco nos problemas observados" };
   if (pains.includes("sem_site") && !["comida", "varejo"].includes(niche?.group ?? "")) return { tipo: "Landing page", titulo: "Página de apresentação com serviços e contato" };
   return productIdeas(l)[0];

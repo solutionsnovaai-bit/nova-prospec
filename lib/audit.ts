@@ -21,6 +21,26 @@ const PLATFORMS: [string, RegExp][] = [
   ["Next.js", /__NEXT_DATA__|\/_next\/static/i],
 ];
 
+const TEMPLATES: [string, RegExp][] = [
+  ["Elementor", /elementor-(section|element|kit|widget)/i],
+  ["Divi", /et_pb_section|\/themes\/divi/i],
+  ["WPBakery", /vc_row|js_composer/i],
+  ["Slider Revolution", /rev_slider|revslider/i],
+  ["OnePage", /onepage-?(website|io)|\bop-section\b/i],
+  ["Wix", /wixstatic|_wixCssImports/i],
+];
+
+/** Sinais no código de que o site parou no tempo. Só o que dá pra provar lendo o HTML. */
+export function datedSigns(html: string): string[] {
+  const s: string[] = [];
+  if (/<!doctype html public/i.test(html.slice(0, 600))) s.push("código de antes de 2012");
+  if ((html.match(/<table[^>]+(cellpadding|cellspacing|bgcolor)/gi) ?? []).length >= 3) s.push("montado em tabelas");
+  if (/\.swf["'?]|<marquee|<font [^>]*(size|color|face)=/i.test(html)) s.push("recursos aposentados (Flash, marquee ou font)");
+  if (/jquery[-./](1\.\d+(\.\d+)?)(\.min)?(\.js|\/)/i.test(html)) s.push("jQuery 1, de mais de 10 anos");
+  if (/lorem ipsum/i.test(html)) s.push("texto de exemplo no ar");
+  return s;
+}
+
 function pick(html: string, re: RegExp) {
   const m = html.match(re);
   return m ? m[1].replace(/\s+/g, " ").trim().slice(0, 160) : undefined;
@@ -94,6 +114,8 @@ export async function auditSite(url: string): Promise<SiteAudit> {
       whatsappButton: /wa\.me\/|api\.whatsapp\.com|whatsapp:\/\/send/i.test(low),
       platform: PLATFORMS.find(([, re]) => re.test(html))?.[0],
       ecommerce: /add[-_ ]?to[-_ ]?cart|adicionar ao carrinho|comprar agora|\/carrinho|\/cart\b|woocommerce|cdn\.shopify|nuvemshop|lojaintegrada|vtex/i.test(html),
+      dated: datedSigns(html),
+      template: TEMPLATES.find(([, re]) => re.test(html))?.[0],
       copyrightYear: years.length ? Math.max(...years) : undefined,
       socials: {
         instagram: ig && !badIg.includes(ig[1].toLowerCase()) ? ig[1] : undefined,

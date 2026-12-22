@@ -28,9 +28,9 @@ export async function GET(req: Request) {
         return ok({ skipped: "fila cheia", fila });
       }
     }
-    const scope = (url.searchParams.get("scope") as "br" | "intl" | "all") || "all";
+    const scope = (url.searchParams.get("scope") as "br" | "intl" | "obra" | "all") || "all";
     const n = Number(url.searchParams.get("n")) || undefined;
-    const r = await runAutoRadar({ scope, br: scope === "br" ? n : undefined, intl: scope === "intl" ? n : undefined });
+    const r = await runAutoRadar({ scope, br: scope === "br" ? n : undefined, intl: scope === "intl" ? n : undefined, obra: scope === "obra" ? n : undefined });
     return ok(r);
   } catch (e) {
     return fail(e);
@@ -42,7 +42,7 @@ export async function POST(req: Request) {
   const g = await guard();
   if (g) return g;
   try {
-    const b = await body<{ enabled?: boolean; min?: number; perDayBr?: number; perDayIntl?: number; maxQueue?: number; run?: "br" | "intl" | "all" }>(req);
+    const b = await body<{ enabled?: boolean; min?: number; perDayBr?: number; perDayIntl?: number; maxQueue?: number; run?: "br" | "intl" | "obra" | "all" }>(req);
     const patch: Record<string, unknown> = {};
     if (typeof b.enabled === "boolean") patch.enabled = b.enabled;
     if (typeof b.min === "number") patch.min = Math.max(50, Math.min(95, b.min));

@@ -18,7 +18,7 @@ export function AutoRadarCard({ onSaved }: { onSaved?: () => void }) {
   if (!st) return null;
   const last = st.runs[0];
   const saved = last?.searches.reduce((s, x) => s + x.saved, 0) ?? 0;
-  const set = async (patch: Partial<State> & { run?: "br" | "intl" | "all" }) => {
+  const set = async (patch: Partial<State> & { run?: "br" | "intl" | "obra" | "all" }) => {
     setBusy(true);
     try {
       const r = await api<{ state: State; saved?: number }>("/api/cron/radar", { method: "POST", json: patch });
@@ -49,6 +49,9 @@ export function AutoRadarCard({ onSaved }: { onSaved?: () => void }) {
         </div>
         <button className="btn sm" disabled={busy} onClick={() => set({ enabled: !st.enabled })}>
           {st.enabled ? "Desligar" : "Ligar"}
+        </button>
+        <button className="btn sm" disabled={busy} onClick={() => window.confirm("Buscar engenharia, construtora e reformas gasta até 4 buscas grátis. Continuar?") && set({ run: "obra" })}>
+          {busy ? <Spinner size={13} /> : null} Engenharia agora
         </button>
         <button className="btn sm" disabled={busy} onClick={() => window.confirm("Buscar agora no Brasil gasta até 4 buscas grátis. Continuar?") && set({ run: "br" })}>
           {busy ? <Spinner size={13} /> : null} Brasil agora

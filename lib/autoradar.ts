@@ -15,6 +15,7 @@ import type { FoundPlace } from "./types";
 export interface AutoRadarState {
   cursorBr: number;
   cursorIntl: number;
+  cursorObra: number;
   min: number; // score mínimo para salvar
   perDayBr: number;
   perDayIntl: number;
@@ -23,7 +24,7 @@ export interface AutoRadarState {
   runs: { at: string; scope: string; searches: { q: string; found: number; saved: number; error?: string }[] }[];
 }
 
-const DEFAULT: AutoRadarState = { cursorBr: 0, cursorIntl: 0, min: 80, perDayBr: 6, perDayIntl: 8, enabled: true, maxQueue: 100, runs: [] };
+const DEFAULT: AutoRadarState = { cursorBr: 0, cursorIntl: 0, cursorObra: 0, min: 80, perDayBr: 6, perDayIntl: 8, enabled: true, maxQueue: 100, runs: [] };
 
 /** Quentes com WhatsApp que ainda não foram chamados. */
 export async function queueSize() {
@@ -32,7 +33,7 @@ export async function queueSize() {
 
 // Brasil: advocacia continua a prioridade (1 a cada 2 buscas); no meio, os nichos de mensalidade mais receptivos
 const BR_LAW = ["advocacia-trabalhista", "advocacia-previdenciaria", "advocacia-bancaria", "advocacia-familia", "advocacia"];
-const BR_OTHER = ["odontologia", "estetica-premium", "energia-solar", "imobiliaria", "escola", "seminovos", "seguros", "credito", "contabilidade", "autoescola", "consorcio", "tributario"];
+const BR_OTHER = ["engenharia", "odontologia", "construtora", "estetica-premium", "energia-solar", "reformas", "imobiliaria", "escola", "seminovos", "seguros", "credito", "contabilidade", "autoescola", "consorcio", "tributario"];
 const BR_CITIES = [...new Set([...REGIONS.brasil, ...REGIONS.cidades, ...REGIONS.prioridade])];
 
 // Mundo: a oferta é site. Metade das buscas é limpeza (cidades onde mais tem empresa de limpeza);
@@ -93,6 +94,15 @@ function brPlan(i: number) {
   return { niche: searchPhrase(n), nicheId: n.id, location: city, country: undefined as string | undefined, label: `${n.label} · ${city}` };
 }
 
+// Engenharia, construtora e reformas: Grande São Paulo e interior primeiro, depois as capitais
+const OBRA = ["engenharia", "construtora", "reformas"];
+const OBRA_PLACES = [...new Set([...REGIONS.prioridade, ...REGIONS.cidades, ...REGIONS.regional, ...REGIONS.brasil])];
+function obraPlan(i: number) {
+  const n = nicheById(OBRA[i % OBRA.length])!;
+  const city = OBRA_PLACES[i % OBRA_PLACES.length];
+  return { niche: searchPhrase(n), nicheId: n.id, location: city, country: undefined as string | undefined, label: `${n.label} · ${city}` };
+}
+
 function intlPlan(i: number) {
   const round = Math.floor(i / 4);
   const slot = i % 4; // 0 e 2: limpeza · 1: outros · 3: brasileiro lá fora
@@ -121,37 +131,41 @@ async function enrich(list: FoundPlace[]) {
   return Promise.all(list.map(one));
 }
 
-export async function runAutoRadar(opts: { scope?: "br" | "intl" | "all"; br?: number; intl?: number; deadlineMs?: number } = {}) {
+export async function runAutoRadar(opts: { scope?: "br" | "intl" | "obra" | "all"; br?: number; intl?: number; obra?: number; deadlineMs?: number } = {}) {
   const st = await getAutoRadar();
   const scope = opts.scope ?? "all";
-  const nBr = scope === "intl" ? 0 : opts.br ?? st.perDayBr;
-  const nIntl = scope === "br" ? 0 : opts.intl ?? st.perDayIntl;
+  const nObra = scope === "obra" ? opts.obra ?? 4 : 0;
+  const nBr = scope === "intl" || scope === "obra" ? 0 : opts.br ?? st.perDayBr;
+  const nIntl = scope === "br" || scope === "obra" ? 0 : opts.intl ?? st.perDayIntl;
   const deadline = Date.now() + (opts.deadlineMs ?? 230000);
   const known = new Set((await listLeads()).map((l) => l.id));
   const plans = [
+    ...Array.from({ length: nObra }, (_, k) => obraPlan(st.cursorObra + k)),
     ...Array.from({ length: nIntl }, (_, k) => intlPlan(st.cursorIntl + k)),
     ...Array.from({ length: nBr }, (_, k) => brPlan(st.cursorBr + k)),
   ];
   const log: AutoRadarState["runs"][number]["searches"] = [];
   let doneBr = 0;
   let doneIntl = 0;
+  let doneObra = 0;
   for (const p of plans) {
     if (Date.now() > deadline) break;
     try {
       const out = await runSearch("auto", { niche: p.niche, nicheId: p.nicheId, location: p.location, country: p.country });
       const fresh = out.places.filter((x) => !known.has(x.id) && x.phoneE164);
       const rich = await enrich(fresh.slice(0, 20));
-      const hot = rich.filter((x) => x.score >= (p.country ? Math.min(st.min, 75) : st.min) && x.phoneKind === "celular");
+      const hot = rich.filter((x) => x.score >= (p.country || OBRA.includes(p.nicheId ?? "") ? Math.min(st.min, 75) : st.min) && x.phoneKind === "celular");
       if (hot.length) await saveFound(hot);
       hot.forEach((h) => known.add(h.id));
       log.push({ q: p.label, found: out.places.length, saved: hot.length });
     } catch (e) {
       log.push({ q: p.label, found: 0, saved: 0, error: e instanceof Error ? e.message.slice(0, 120) : "erro" });
     }
-    if (p.country) doneIntl++;
+    if (scope === "obra") doneObra++;
+    else if (p.country) doneIntl++;
     else doneBr++;
   }
   const runs = [{ at: new Date().toISOString(), scope, searches: log }, ...st.runs].slice(0, 20);
-  await saveAutoRadar({ cursorBr: st.cursorBr + doneBr, cursorIntl: st.cursorIntl + doneIntl, runs });
+  await saveAutoRadar({ cursorBr: st.cursorBr + doneBr, cursorIntl: st.cursorIntl + doneIntl, cursorObra: st.cursorObra + doneObra, runs });
   return { scope, searches: log, saved: log.reduce((s, x) => s + x.saved, 0) };
 }

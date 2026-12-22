@@ -16,6 +16,10 @@ export function productIdeas(l: Business): ProductIdea[] {
     idea("Disparo + IA", "Lead de consórcio qualificado entregue ao consultor", "Como vocês trabalham as listas de contatos hoje?", ["Disparo para listas no ritmo seguro", "IA que qualifica crédito, prazo e lance", "Lead quente direto pro consultor", "Aviso de agendamento"]),
     idea("Captação", "Anúncio de crédito/carta direto pro WhatsApp", "Vocês já anunciam pra gerar lead próprio?", ["Campanha no Meta direto pro WhatsApp", "IA que atende na hora", "Passagem pro consultor certo", "Relatório semanal"]),
   ];
+  if (n?.group === "engenharia") return [
+    idea("Site novo", "Site com as obras em destaque e orçamento no WhatsApp", "Hoje, quando alguém pede referência de obra, vocês mandam o quê?", ["Voo de câmera pela obra na rolagem", "Antes e depois", "Serviços e etapas", "Pedido de orçamento pronto no WhatsApp"]),
+    idea("Marca", "Logo redesenhado e folha da marca", "O logo de vocês fica legível no capacete, no tapume e no celular?", ["Logo em vetor", "Versões clara e escura", "Aplicação em placa, uniforme e veículo"]),
+  ];
   if (n?.group === "comida") return [
     idea("Cardápio digital", "Menu com pedido pelo WhatsApp", "Vocês já têm um cardápio próprio com pedido pelo WhatsApp?", ["Categorias e produtos", "Seleção de itens", "Resumo do pedido", "Envio ao WhatsApp"]),
     idea("Painel de pedidos", "Pedidos organizados em uma tela", "Como vocês acompanham o andamento dos pedidos hoje?", ["Fila de pedidos", "Etapas do preparo", "Busca por cliente", "Histórico"]),
