@@ -6,7 +6,8 @@ import { aoVivo, type Vivo } from "@/lib/aovivo";
 import { api, useLeads, useSettings } from "@/lib/client";
 import { poeNivel } from "@/lib/nivel";
 import { filaDeHoje } from "@/lib/fila";
-import { timbre } from "@/lib/timbres";
+import { TIMBRE_PADRAO, timbre } from "@/lib/timbres";
+import { ehFish } from "@/lib/vozes";
 import { speakNatural, stopSpeaking, unlockAudio, useVoice, type VoiceSource } from "@/lib/voice";
 import type { Lead } from "@/lib/types";
 import { briefing, guardaConversa, leConversa, type Msg } from "./Assistant";
@@ -48,6 +49,7 @@ export function Conversa({ fecha: sai }: { fecha: () => void }) {
   const { leads, reload } = useLeads();
   const { settings } = useSettings();
   const nome = settings?.ownerName || "Victor";
+  const [passou] = useState(() => document.documentElement.dataset.passa !== undefined);
   const d = useRef<HTMLDialogElement>(null);
   const fim = useRef<HTMLDivElement>(null);
   const linha = useRef<Vivo | null>(null);
@@ -119,7 +121,17 @@ export function Conversa({ fecha: sai }: { fecha: () => void }) {
     let meu = true;
     const espera = setTimeout(() => meu && setEst((e) => (e === "chega" ? "livre" : e)), 9500);
     const segue = leConversa().length > 0;
-    aoVivo(sistema(nome, base.current), timbre(), segue ? `(${nome} voltou a conversar com você. Cumprimente em uma frase curta e pergunte o que ele precisa.)` : `(${nome} acabou de abrir a conversa. Cumprimente pelo nome em uma frase curta e animada e pergunte o que ele precisa.)`, {
+    const voz = timbre(settings?.voice.timbre);
+    const fish = ehFish(voz) ? voz.slice(5) : "";
+    /* Voz do Fish: cada frase vai ao servidor e volta em áudio. Se falhar, a conversa segue na voz do Google. */
+    const falaFish = async (text: string) => {
+      const r = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, voiceSource: "fish", voz: fish }) }).catch(() => null);
+      if (r?.ok) return r.arrayBuffer();
+      const e = await r?.json().catch(() => null);
+      if (meu) setAviso(`${e?.error ?? "O Fish não respondeu."} Sigo com a voz do Google.`);
+      return null;
+    };
+    aoVivo(sistema(nome, base.current), fish ? TIMBRE_PADRAO : voz, segue ? `(${nome} voltou a conversar com você. Cumprimente em uma frase curta e pergunte o que ele precisa.)` : `(${nome} acabou de abrir a conversa. Cumprimente pelo nome em uma frase curta e animada e pergunte o que ele precisa.)`, {
       momento: (m) => meu && setEst(m),
       eu: (x) => meu && junta("user", x),
       ela: (x) => meu && junta("assistant", x),
@@ -133,7 +145,7 @@ export function Conversa({ fecha: sai }: { fecha: () => void }) {
           setEst("livre");
         }
       },
-    })
+    }, fish ? falaFish : undefined)
       .then((v) => {
         clearTimeout(espera);
         if (!meu) return v.fecha();
@@ -174,10 +186,12 @@ export function Conversa({ fecha: sai }: { fecha: () => void }) {
     }
     if (!aberta.current) return;
     if (!fala || mudo) return setEst("livre");
+    const escolhida = timbre(settings?.voice.timbre);
+    const vozFish = ehFish(escolhida) ? escolhida.slice(5) : "";
     let fonte: VoiceSource = "fish";
     try {
       const v = localStorage.getItem("np_voice_source");
-      if (v === "elevenlabs" || v === "browser") fonte = v;
+      if (!vozFish && (v === "elevenlabs" || v === "browser")) fonte = v;
     } catch {}
     let pulso = 0;
     void speakNatural(fala, !!(settings?.keys.fish?.set || settings?.keys.elevenlabs?.set), {
@@ -195,7 +209,7 @@ export function Conversa({ fecha: sai }: { fecha: () => void }) {
         if (aberta.current) setEst("livre");
       },
       onError: () => undefined,
-    }, fonte);
+    }, fonte, vozFish);
   };
 
   const o = useVoice((x) => pergunta(x), setAviso);
@@ -231,7 +245,7 @@ export function Conversa({ fecha: sai }: { fecha: () => void }) {
   const ligado = (direto && !pausa) || o.listening;
 
   return (
-    <dialog ref={d} className="papo" data-e={e} onCancel={(x) => { x.preventDefault(); fecha(); }} onClick={(x) => x.target === d.current && fecha()} aria-label="Conversa com a Nova">
+    <dialog ref={d} className="papo" data-passou={passou || undefined} data-e={e} onCancel={(x) => { x.preventDefault(); fecha(); }} onClick={(x) => x.target === d.current && fecha()} aria-label="Conversa com a Nova">
       <div className="papo-in">
         <Ondas e={e} />
         <span className="papo-topo">

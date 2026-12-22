@@ -4,6 +4,7 @@ import { PROVIDERS } from "@/lib/ai";
 import { body, fail, ok } from "@/lib/http";
 import { publicSettings, saveSettings, type Settings } from "@/lib/settings";
 import type { AiConfig, KeyName, Offer } from "@/lib/types";
+import { idFish } from "@/lib/vozes";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,16 @@ export async function PATCH(req: Request) {
       patch.voice = { ...current };
       for (const field of ["fishVoiceId", "studioUrl", "studioVoice", "studioModel"] as const) {
         if (typeof b.voice[field] === "string") patch.voice[field] = b.voice[field]!.trim().slice(0, 500);
+      }
+      if (typeof b.voice.timbre === "string" && /^(pt-br-[a-z]+-\d{1,2}|fish:[a-f0-9]{32})$/.test(b.voice.timbre)) patch.voice.timbre = b.voice.timbre;
+      if (Array.isArray(b.voice.minhas)) {
+        const ids = new Set<string>();
+        patch.voice.minhas = b.voice.minhas.flatMap((v) => {
+          const id = idFish(String(v?.id ?? ""));
+          if (!id || ids.has(id)) return [];
+          ids.add(id);
+          return [{ id, nome: String(v?.nome ?? "").trim().slice(0, 40) || "Sem nome" }];
+        }).slice(0, 24);
       }
       if (patch.voice.studioUrl) studioEndpoint(patch.voice.studioUrl, "health");
     }

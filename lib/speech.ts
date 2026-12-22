@@ -17,41 +17,43 @@ async function sound(url: string, init: RequestInit, signal: AbortSignal) {
   return { data, type: type === "application/octet-stream" ? "audio/mpeg" : type };
 }
 
-export async function generateSpeech(text: string, only?: "fish", preferred: "fish" | "elevenlabs" = "fish", strict = false) {
+/** voz: ID de uma voz do Fish escolhida na hora; sem ele, usa a salva. */
+export async function generateSpeech(text: string, only?: "fish", preferred: "fish" | "elevenlabs" = "fish", strict = false, voz = "") {
   const s = await getSettings();
   const voice = s.voice;
   const fish = await getKey("fish", s);
+  const idVoz = voz || voice.fishVoiceId;
   const fishOnly = only === "fish" || (strict && preferred === "fish");
   const elevenOnly = strict && preferred === "elevenlabs";
   if (fishOnly && !fish) throw Object.assign(new Error("Falta salvar a chave Fish Audio em Ajustes → Chaves."), { status: 400 });
-  if (fishOnly && !voice.fishVoiceId) throw Object.assign(new Error("Falta o ID da voz Fish. Escolha uma voz no Fish Audio e salve seu ID em Reservas de voz; a chave API sozinha não basta."), { status: 400 });
+  if (fishOnly && !idVoz) throw Object.assign(new Error("Falta o ID da voz Fish. Escolha uma voz no Fish Audio e guarde em Ajustes → Voz; a chave sozinha não basta."), { status: 400 });
   // Never silently switch the free promotional model to a billed model.
-  if (preferred !== "elevenlabs" && fish && voice.fishVoiceId) {
+  if (preferred !== "elevenlabs" && fish && idVoz) {
     try {
       // Keep the successful voice/model and the same total timeout. Balanced is
       // Fish's documented lower-latency mode; older backends may reject it.
-      const signal = AbortSignal.timeout(fishOnly ? 55000 : 7000);
-      const callFish = (balanced: boolean) => sound("https://api.fish.audio/v1/tts", { method: "POST", headers: { Authorization: `Bearer ${fish}`, "Content-Type": "application/json", model: "s2.1-pro-free" }, body: JSON.stringify({ text, reference_id: voice.fishVoiceId, format: "mp3", ...(balanced ? { latency: "balanced" } : {}) }) }, signal);
+      const signal = AbortSignal.timeout(fishOnly ? 40000 : 7000);
+      const callFish = (balanced: boolean) => sound("https://api.fish.audio/v1/tts", { method: "POST", headers: { Authorization: `Bearer ${fish}`, "Content-Type": "application/json", model: "s3-pro-free" }, body: JSON.stringify({ text, reference_id: idVoz, format: "mp3", ...(balanced ? { latency: "balanced" } : {}) }) }, signal);
       let audio;
       try {
         audio = await callFish(true);
       } catch (e) {
         if (![400, 422].includes((e as { status?: number }).status ?? 0) || signal.aborted) throw e;
         // Retry only a rejected request, never a timeout/rate limit or a partial
-        // audio response. Both attempts share the original 22/7-second budget.
+        // audio response. Both attempts share the same budget.
         audio = await callFish(false);
       }
       return { ...audio, via: "fish" };
     } catch (e) {
       if (fishOnly) {
         const status = (e as { status?: number }).status;
-        const message = status === 401 ? "Fish recusou a chave API (401). Gere outra chave e salve no campo Fish Audio."
-          : status === 403 ? "Fish negou acesso (403). Confira a permissão da voz e do modelo na sua conta."
-          : status === 402 ? "Fish informou restrição de crédito/acesso (402). Nenhum modelo pago foi acionado."
-          : status === 429 ? "Fish atingiu o limite temporário (429). Aguarde e tente novamente."
-          : [400,404,422].includes(status ?? 0) ? `Fish recusou voz/modelo (HTTP ${status}). Use o ID da voz, não o nome nem o link completo.`
-          : (e as Error).name === "TimeoutError" || (e as Error).name === "AbortError" ? "Fish demorou mais de 22 segundos. Tente novamente; ElevenLabs não foi usada."
-          : `Fish indisponível${status ? ` (HTTP ${status})` : " ou retornou áudio inválido"}. Tente novamente.`;
+        const message = status === 401 ? "O Fish recusou a chave (401). Gere outra e salve em Ajustes → Chaves."
+          : status === 403 ? "O Fish negou o acesso a essa voz (403). Ela pode ser privada."
+          : status === 402 ? "O Fish pediu crédito (402). Nada pago foi usado."
+          : status === 429 ? "O Fish está no limite agora (429). Tente daqui a pouco."
+          : [400,404,422].includes(status ?? 0) ? `O Fish não achou essa voz (${status}). Confira o link ou o ID.`
+          : (e as Error).name === "TimeoutError" || (e as Error).name === "AbortError" ? "O Fish demorou demais. Tente de novo."
+          : `O Fish está fora do ar agora${status ? ` (${status})` : ""}. Tente de novo.`;
         throw Object.assign(new Error(message), { status: status && status >= 400 && status < 600 ? status : 503 });
       }
     }

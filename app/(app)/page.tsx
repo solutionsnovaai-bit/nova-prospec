@@ -7,10 +7,11 @@ import { briefing } from "@/components/Assistant";
 import Boneco from "@/components/Boneco";
 import { useNova } from "@/components/contexto";
 import { PainMatrix } from "@/components/PainMatrix";
-import { Count, Pains, Score, Spinner, toast, WebLabel, WhatsAppButton } from "@/components/ui";
-import { api, leadPlace, patchLeadCache, useLeads, useSettings } from "@/lib/client";
+import { Count, outrasDores, Pains, Score, Spinner, toast, WebLabel, WhatsAppButton } from "@/components/ui";
+import { api, fmt, ondeFica, patchLeadCache, useLeads, useSettings } from "@/lib/client";
 import { countryByPhone } from "@/lib/countries";
 import { enviadasHoje, filaDeHoje, paraRetomar } from "@/lib/fila";
+import { voa, voltou } from "@/lib/movimento";
 import { guessNiche, type NicheGroup } from "@/lib/niches";
 import { STATUS_LABEL, type Lead, type LeadStatus } from "@/lib/types";
 
@@ -55,14 +56,13 @@ export default function Hoje() {
       all, fila: filaDeHoje(all), retomar: paraRetomar(all).length, hoje: enviadasHoje(all),
       hot: open.filter((l) => l.temperature === "quente").length,
       semana: contacted.filter((l) => new Date(l.contactedAt!).getTime() > week).length,
-      contacted: contacted.length,
       replied: all.filter((l) => ANSWERED.includes(l.status)).length,
       meetings: all.filter((l) => l.status === "reuniao").length,
       closed: all.filter((l) => l.status === "fechado").length,
       funnel: FUNNEL.map((s) => ({ s, n: all.filter((l) => l.status === s).length })),
       sent: sent.length,
       nicho: placar(sent, (l) => GROUP_NAME[guessNiche(`${l.category ?? ""} ${l.name}`, l.niche)?.group as NicheGroup] ?? "Comércio e outros"),
-      pais: placar(sent, (l) => { const c = countryByPhone(l.phoneE164); return c ? `${c.flag} ${c.name}` : "🇧🇷 Brasil"; }),
+      pais: placar(sent, (l) => { const c = countryByPhone(l.phoneE164); return c?.name ?? "Brasil"; }),
     };
   }, [leads]);
 
@@ -81,6 +81,9 @@ export default function Hoje() {
   const markSent = async (l: Lead, message: string) => {
     try {
       const r = await api<{ lead: Lead }>(`/api/leads/${encodeURIComponent(l.id)}`, { method: "PATCH", json: { event: "mensagem", message } });
+      await new Promise((k) => setTimeout(k, 400)); // dá tempo de o WhatsApp abrir por cima
+      await voltou();
+      await voa(document.querySelector(".b-vez .anel"), document.querySelector(".b-meta .roda"));
       patchLeadCache(r.lead);
     } catch {
       /* o WhatsApp abriu mesmo assim */
@@ -144,10 +147,10 @@ export default function Hoje() {
                 <Score value={vez.score} temp={vez.temperature} big />
                 <div>
                   <h2>{vez.name}</h2>
-                  <p>{leadPlace(vez).flag} {[vez.category, vez.district ?? vez.city].filter(Boolean).join(" · ")}</p>
+                  <p>{ondeFica(vez, vez.category)}</p>
                 </div>
               </div>
-              <div className="vez-dores">{vez.demoUrl ? <span className="pill">Prévia pronta</span> : null}<WebLabel l={vez} /><Pains pains={vez.pains} max={2} /></div>
+              <div className="vez-dores">{vez.demoUrl ? <span className="pill">Prévia pronta</span> : null}<WebLabel l={vez} />{outrasDores(vez).length > 0 && <Pains pains={outrasDores(vez)} max={2} />}</div>
               <div className="b-acoes">
                 <WhatsAppButton lead={vez} template={vez.ai?.mensagem || settings?.messageBase || ""} signature={settings?.signature} onSent={(m) => markSent(vez, m)} label={vez.demoUrl ? "Mandar prévia" : "Chamar no WhatsApp"} />
                 <Link href={`/leads/${encodeURIComponent(vez.id)}`} className="btn claro">Ver ficha</Link>
@@ -166,7 +169,7 @@ export default function Hoje() {
       <Link href="/leads?view=lista&quentes=1" className="b-tile b-quente"><b>Quentes esperando</b><strong>{n(d.hot)}</strong></Link>
 
       <div className="b-trio panel">
-        <Link href="/leads?view=lista&status=respondeu"><strong>{n(d.replied)}</strong><span>Responderam{d.contacted ? <small>{Math.round((d.replied / d.contacted) * 100)}% dos chamados</small> : null}</span></Link>
+        <Link href="/leads?view=lista&status=respondeu"><strong>{n(d.replied)}</strong><span>{d.replied === 1 ? "Respondeu" : "Responderam"}{d.sent ? <small>de {fmt.format(d.sent)} chamados</small> : null}</span></Link>
         <Link href="/leads?view=lista&status=reuniao"><strong>{n(d.meetings)}</strong><span>{d.meetings === 1 ? "Reunião marcada" : "Reuniões marcadas"}</span></Link>
         <Link href="/leads?view=lista&status=fechado"><strong>{n(d.closed)}</strong><span>{d.closed === 1 ? "Fechado" : "Fechados"}<small>{d.semana} chamados na semana</small></span></Link>
       </div>

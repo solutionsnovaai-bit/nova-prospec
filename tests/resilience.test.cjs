@@ -19,7 +19,7 @@ test('Gemini used after exhausted reserves; no paid Moonshot reserve',async()=>{
 test('disabled fallback and web request do not silently change providers',async()=>{reset();settings.ai.fallbackEnabled=false;let n=0;global.fetch=async()=>{n++;return new Response('',{status:429})};await assert.rejects(chat({messages:[]}));assert.equal(n,1);settings.ai.fallbackEnabled=true;n=0;await assert.rejects(chat({messages:[],web:true}));assert.equal(n,1);});
 test('deadline prevents late requests',async()=>{reset();let n=0;global.fetch=async()=>{n++;return good()};await assert.rejects(chat({messages:[],deadline:Date.now()-1}));assert.equal(n,0);});
 test('invalid JSON falls through to usable model',async()=>{reset();let n=0;global.fetch=async()=>++n===1?good():new Response(JSON.stringify({choices:[{message:{content:'{"ok":true}'}}]}));assert.equal(JSON.parse((await chat({messages:[],json:true})).content).ok,true);});
-test('Fish is preferred when both Fish and ElevenLabs are configured',async()=>{reset();settings.keys={elevenlabs:'e',fish:'f'};const calls=[];global.fetch=async(url,o)=>{calls.push(url);assert.equal(o.headers.model,'s2.1-pro-free');return new Response(new Uint8Array([1,2]),{headers:{'content-type':'audio/mpeg'}})};assert.equal((await generateSpeech('Olá')).via,'fish');assert.deepEqual(calls,['https://api.fish.audio/v1/tts']);});
+test('Fish is preferred when both Fish and ElevenLabs are configured',async()=>{reset();settings.keys={elevenlabs:'e',fish:'f'};const calls=[];global.fetch=async(url,o)=>{calls.push(url);assert.equal(o.headers.model,'s3-pro-free');return new Response(new Uint8Array([1,2]),{headers:{'content-type':'audio/mpeg'}})};assert.equal((await generateSpeech('Olá')).via,'fish');assert.deepEqual(calls,['https://api.fish.audio/v1/tts']);});
 test('selecting the previous natural ElevenLabs voice does not call Fish',async()=>{reset();settings.keys={elevenlabs:'e',fish:'f'};const calls=[];global.fetch=async(url)=>{calls.push(url);return new Response(new Uint8Array([1,2]),{headers:{'content-type':'audio/mpeg'}})};assert.equal((await generateSpeech('Olá',undefined,'elevenlabs')).via,'elevenlabs');assert.equal(calls.length,1);assert.ok(calls[0].includes('elevenlabs.io'));});
 test('ElevenLabs mode falls back to browser, not Fish, when ElevenLabs fails',async()=>{reset();settings.keys={elevenlabs:'e',fish:'f'};const calls=[];global.fetch=async(url)=>{calls.push(url);return new Response('',{status:429})};assert.equal(await generateSpeech('Olá',undefined,'elevenlabs'),null);assert.equal(calls.length,1);assert.ok(calls[0].includes('elevenlabs.io'));});
 test('voice returns null for browser fallback and ignores missing optional credentials',async()=>{reset();settings.keys={};global.fetch=async()=>assert.fail('should not call');assert.equal(await generateSpeech('Olá'),null);});
@@ -44,7 +44,7 @@ test('Fish accepts balanced mode without changing selected voice or free model',
     const body=JSON.parse(options.body);
     assert.equal(body.latency,'balanced');
     assert.equal(body.reference_id,'voice');
-    assert.equal(options.headers.model,'s2.1-pro-free');
+    assert.equal(options.headers.model,'s3-pro-free');
     return new Response(new Uint8Array([1,2]),{headers:{'content-type':'audio/mpeg'}});
   };
   assert.equal((await generateSpeech('Olá',undefined,'fish',true)).via,'fish');

@@ -1,9 +1,10 @@
 "use client";
 import { Check, ChevronDown, Search } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { Pains, Score, Spinner, toast, WebLabel } from "./ui";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { outrasDores, Pains, Score, Spinner, toast, WebLabel } from "./ui";
 import { api, fmt, useLeads, useSettings, useUsage } from "@/lib/client";
+import { useDesliza } from "@/lib/movimento";
 import Boneco from "./Boneco";
 import { AutoRadarCard } from "./AutoRadarCard";
 import { ProductPreview } from "./product-preview";
@@ -12,6 +13,8 @@ import { REGIONS } from "@/lib/regions";
 import { COUNTRIES, INTL_NICHES, REGION_LABEL, intlNicheId, intlQuery, type Region } from "@/lib/countries";
 import type { FoundPlace, SourceId } from "@/lib/types";
 
+/* A trilha de circuito da marca: cresce com o número real de sites conferidos. */
+const TRILHA = "M2 11H120L132 3H250L262 19H380L392 11H598";
 type Src = "auto" | "serpapi" | "serper" | "searchapi" | "osm";
 const QUICK = ["engenharia", "construtora", "reformas", "advocacia-trabalhista", "advocacia-previdenciaria", "advocacia-bancaria", "advocacia", "odontologia", "estetica-premium", "energia-solar", "imobiliaria", "escola", "autoescola", "seminovos", "seguros", "credito", "contabilidade", "consorcio"];
 
@@ -29,6 +32,7 @@ export function RadarView({ intl = false }: { intl?: boolean }) {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [onlyMobile, setOnlyMobile] = useState(false);
   const [onlyNoSite, setOnlyNoSite] = useState(false);
+  const [conf, setConf] = useState<[number, number] | null>(null);
   const [err, setErr] = useState("");
   const [region, setRegion] = useState<Region>("americas");
   const [country, setCountry] = useState("us");
@@ -43,13 +47,14 @@ export function RadarView({ intl = false }: { intl?: boolean }) {
     const own = (p: FoundPlace) => ["proprio", "construtor"].includes(p.websiteKind);
     // audita quem tem site e confere (grátis) se quem aparece "sem site" não tem mesmo
     const need = list.filter((p) => (own(p) ? p.website && !p.audit : !p.siteCheck));
+    if (need.length) setConf([0, need.length]);
     for (let i = 0; i < need.length; i += 6) {
       const chunk = need.slice(i, i + 6);
       setAuditing((s) => new Set([...s, ...chunk.map((c) => c.id)]));
       try {
         const r = await api<{ places: FoundPlace[] }>("/api/audit", { method: "POST", json: { places: chunk } });
         const map = new Map(r.places.map((p) => [p.id, p]));
-        setResults((cur) => cur.map((p) => (map.has(p.id) ? { ...map.get(p.id)!, saved: p.saved } : p)).sort((a, b) => b.score - a.score));
+        setResults((cur) => cur.map((p) => (map.has(p.id) ? { ...map.get(p.id)!, saved: p.saved } : p)));
       } catch {
         /* segue sem auditoria */
       } finally {
@@ -59,7 +64,11 @@ export function RadarView({ intl = false }: { intl?: boolean }) {
           return n;
         });
       }
+      setConf([Math.min(i + 6, need.length), need.length]);
     }
+    /* A ordem muda uma vez só, no fim: os cartões deslizam para o lugar em vez de piscar a cada lote. */
+    setConf(null);
+    setResults((cur) => [...cur].sort((a, b) => b.score - a.score));
   };
 
   const run = async (page = 0, q: { niche: string; nicheId?: string; location: string } = { niche: niche.trim() || (intl ? intlQuery(intlNiche, cty.lang) ?? "" : NICHES.find((n) => n.id === nicheId)?.label || ""), nicheId, location: loc }) => {
@@ -101,6 +110,9 @@ export function RadarView({ intl = false }: { intl?: boolean }) {
     () => results.filter((p) => (!onlyMobile || p.phoneKind === "celular") && (!onlyNoSite || p.pains.includes("sem_site") || p.pains.includes("site_fraco"))),
     [results, onlyMobile, onlyNoSite],
   );
+
+  const grade = useRef<HTMLDivElement>(null);
+  useDesliza(grade, visible);
 
   const save = async (list: FoundPlace[]) => {
     if (!list.length) return;
@@ -156,7 +168,7 @@ export function RadarView({ intl = false }: { intl?: boolean }) {
                   {(Object.keys(REGION_LABEL) as Region[]).map((r) => <option key={r} value={r}>{REGION_LABEL[r]}</option>)}
                 </select>
                 <select className="select" aria-label="País" value={country} onChange={(e) => { setCountry(e.target.value); setLocation(""); }}>
-                  {COUNTRIES.filter((c) => c.region === region).map((c) => <option key={c.id} value={c.id}>{c.flag} {c.name}</option>)}
+                  {COUNTRIES.filter((c) => c.region === region).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
             </div>
@@ -209,13 +221,14 @@ export function RadarView({ intl = false }: { intl?: boolean }) {
                   <button className="chip" aria-pressed={onlyNoSite} onClick={() => setOnlyNoSite((v) => !v)}>Sem site ou site fraco</button>
                 </div>
               </header>
+              {conf && <p className="trilha" role="status" style={{ "--p": conf[0] / conf[1] } as CSSProperties}><i aria-hidden>{[0, 1].map((x) => <svg key={x} viewBox="0 0 600 22" preserveAspectRatio="none"><path d={TRILHA} /></svg>)}</i><span>{conf[0]} de {conf[1]} sites conferidos</span></p>}
               {meta.note && <div className="notice">{meta.note}</div>}
               {busy && !results.length ? (
                 <div className="varrendo"><Boneco tam={260} estado="pensando" sombra={0.45} /><p>Procurando telefone, site e nota de cada um.</p></div>
               ) : (
-                <div className="cartoes">
+                <div className="cartoes" ref={grade}>
                   {visible.map((p) => (
-                    <article key={p.id} className="cartao panel" data-sel={sel.has(p.id) || undefined} data-salvo={p.saved || undefined}>
+                    <article key={p.id} data-id={p.id} className="cartao panel" data-sel={sel.has(p.id) || undefined} data-salvo={p.saved || undefined}>
                       <button className="cartao-toca" onClick={() => !p.saved && toggle(p.id)} aria-pressed={sel.has(p.id)} aria-label={p.saved ? `${p.name}, já está na base` : `Selecionar ${p.name}`} disabled={p.saved}>
                         <Score value={p.score} temp={p.temperature} />
                         <span>
@@ -229,7 +242,7 @@ export function RadarView({ intl = false }: { intl?: boolean }) {
                         <span>{p.rating ? `Nota ${p.rating.toFixed(1)}, ${fmt.format(p.reviews ?? 0)} avaliações` : "Sem avaliações"}</span>
                         <span>{auditing.has(p.id) ? <><Spinner size={12} /> Conferindo o site</> : <WebLabel l={p} />}</span>
                       </div>
-                      <Pains pains={p.pains} max={3} />
+                      {outrasDores(p).length > 0 && <Pains pains={outrasDores(p)} max={3} />}
                       <ProductPreview place={p} />
                     </article>
                   ))}

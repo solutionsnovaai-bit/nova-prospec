@@ -207,7 +207,8 @@ export interface Offer {
   quando: string; // quando oferecer
 }
 
-export interface VoiceConfig { fishVoiceId: string; studioUrl: string; studioVoice: string; studioModel: string; }
+/** timbre: a voz da conversa ("pt-br-…" do Google ou "fish:<id>"). minhas: vozes do Fish que ele guardou. */
+export interface VoiceConfig { fishVoiceId: string; studioUrl: string; studioVoice: string; studioModel: string; timbre: string; minhas: { id: string; nome: string }[]; }
 
 export interface PublicSettings {
   voice: VoiceConfig;

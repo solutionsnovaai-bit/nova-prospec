@@ -116,7 +116,7 @@ export const fmt = new Intl.NumberFormat("pt-BR");
 /** País do lead (pelo campo country ou pelo DDI); Brasil quando não tem. */
 export function leadPlace(l: Pick<Lead, "country" | "phoneE164">) {
   const c = (l.country && l.country !== "br" ? countryById(l.country) : undefined) ?? countryByPhone(l.phoneE164);
-  return c ? { flag: c.flag, name: c.name, currency: c.currency } : { flag: "🇧🇷", name: "Brasil", currency: "BRL" };
+  return c ? { flag: c.flag, name: c.name, currency: c.currency } : { flag: "", name: "Brasil", currency: "BRL" };
 }
 
 /** Link direto pro perfil da empresa no Google Maps (abre o app no celular). */
@@ -127,3 +127,9 @@ export function googleProfileUrl(l: Pick<Lead, "mapsUrl" | "name" | "city">) {
   if (pid) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([l.name, l.city].filter(Boolean).join(" "))}&query_place_id=${pid}`;
   return u;
 }
+
+/** "Reformas · São Paulo"; fora do Brasil, com o país no fim. */
+export const ondeFica = (l: Pick<Lead, "country" | "phoneE164" | "district" | "city">, oque?: string) => {
+  const p = leadPlace(l);
+  return [oque, l.district ?? l.city, p.name === "Brasil" ? "" : p.name].filter(Boolean).join(" · ");
+};

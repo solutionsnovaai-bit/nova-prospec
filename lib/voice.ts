@@ -119,6 +119,7 @@ export async function speakNatural(
   natural: boolean,
   cb?: { onStart?: () => void; onEnd?: () => void; onError?: (message: string) => void },
   voiceSource: VoiceSource = "fish",
+  voz = "",
 ) {
   stopSpeaking();
   unlockAudio();
@@ -144,7 +145,7 @@ export async function speakNatural(
     const res = await fetch("/api/tts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: cleanForSpeech(text), voiceSource }),
+      body: JSON.stringify({ text: cleanForSpeech(text), voiceSource, voz }),
     });
     if (!res.ok) {
       const detail = await res.json().catch(() => ({}));

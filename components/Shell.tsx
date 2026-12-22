@@ -2,8 +2,9 @@
 import { Bot, Moon, Radar, Search, Settings, Sun, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { leadPlace, useLeads } from "@/lib/client";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ondeFica, useLeads } from "@/lib/client";
+import { passa } from "@/lib/movimento";
 import Boneco from "./Boneco";
 import { NovaCtx } from "./contexto";
 import { Conversa } from "./Conversa";
@@ -25,6 +26,9 @@ const TELAS = [
   { nome: "Abordar no WhatsApp", href: "/leads" }, { nome: "Lista de leads", href: "/leads?view=lista" }, { nome: "Funil", href: "/leads?view=funil" },
   { nome: "Conversar com a Nova", href: "/ia" }, { nome: "Ajustes e chaves", href: "/ajustes" },
 ];
+/* A tela nova chega do lado para onde ele foi no menu. */
+const ORDEM = ["/radar", "/leads", "/", "/ia", "/ajustes"];
+const lugar = (p: string) => ORDEM.findIndex((h) => (h === "/" ? p === "/" : p.startsWith(h)));
 const limpa = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 /** A abertura: a marca acende uma vez, voa para o menu e o painel já está montado atrás. */
@@ -81,7 +85,7 @@ function Busca({ fecha }: { fecha: () => void }) {
     const telas = TELAS.filter((t) => !x || limpa(t.nome).includes(x)).map((t) => ({ href: t.href, nome: t.nome, sub: "Tela", lead: null }));
     if (!x) return telas;
     const achados = (leads ?? []).filter((l) => l.status !== "descartado" && limpa(`${l.name} ${l.category ?? ""} ${l.district ?? ""} ${l.city ?? ""} ${l.phone ?? ""} ${l.instagram?.handle ?? ""}`).includes(x)).slice(0, 8);
-    return [...achados.map((l) => ({ href: `/leads/${encodeURIComponent(l.id)}`, nome: l.name, sub: `${leadPlace(l).flag} ${[l.category, l.district ?? l.city].filter(Boolean).join(" · ")}`, lead: l })), ...telas.slice(0, 4)];
+    return [...achados.map((l) => ({ href: `/leads/${encodeURIComponent(l.id)}`, nome: l.name, sub: ondeFica(l, l.category), lead: l })), ...telas.slice(0, 4)];
   }, [q, leads]);
   const vai = (href: string) => {
     router.push(href);
@@ -121,7 +125,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const [fala, setFala] = useState(false);
   const [acha, setAcha] = useState(false);
   const [dia, setDia] = useState(false);
-  const abre = useCallback(() => setFala(true), []);
+  const abre = useCallback(() => passa(() => setFala(true)), []);
+  const [veio, setVeio] = useState({ path, lado: 0 });
+  if (veio.path !== path) setVeio({ path, lado: Math.sign(lugar(path) - lugar(veio.path)) });
   const ativo = (href: string) => path === href || path.startsWith(href + "/");
   useEffect(() => {
     setDia(document.documentElement.dataset.tema === "dia");
@@ -132,7 +138,12 @@ export function Shell({ children }: { children: ReactNode }) {
       }
     };
     window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
+    /* A entrada em cascata do Hoje acontece só na primeira vez. */
+    const visto = setTimeout(() => (document.documentElement.dataset.visto = ""), 3200);
+    return () => {
+      window.removeEventListener("keydown", k);
+      clearTimeout(visto);
+    };
   }, []);
   const tema = () => {
     const v = !dia;
@@ -156,7 +167,7 @@ export function Shell({ children }: { children: ReactNode }) {
   );
   return (
     <NovaCtx.Provider value={abre}>
-      <Galaxia dia={dia} />
+      <Galaxia dia={dia} quieta={path.startsWith("/leads") || path.startsWith("/radar")} />
       <header className="nav">
         <div className="canto">
           <button className="acha" onClick={() => setAcha(true)} aria-label="Buscar um lead ou uma tela"><Search size={18} /><span>Buscar lead</span></button>
@@ -174,8 +185,8 @@ export function Shell({ children }: { children: ReactNode }) {
           <button className="ela" onClick={abre} data-vivo aria-label="Conversar por voz com a Nova"><Boneco tam={78} vivo sombra={0} cheio={0.86} /></button>
         </div>
       </header>
-      <main className="page" key={path} data-tela={path === "/" ? "hoje" : path.split("/")[1]}>{children}</main>
-      {fala && <Conversa fecha={() => setFala(false)} />}
+      <main className="page" key={path} style={{ "--lado": veio.lado } as CSSProperties} data-tela={path === "/" ? "hoje" : path.split("/")[1]}>{children}</main>
+      {fala && <Conversa fecha={() => passa(() => setFala(false))} />}
       {acha && <Busca fecha={() => setAcha(false)} />}
       <Toaster />
       <Capa />

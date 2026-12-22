@@ -7,7 +7,7 @@ import { Abordar } from "@/components/Abordar";
 import { MATRIX_FILTER, nicheLabel } from "@/components/PainMatrix";
 import Pilula from "@/components/Pilula";
 import { Pains, Score, Spinner, StatusPill, toast, WebLabel } from "@/components/ui";
-import { api, fmt, relTime, useLeads, leadPlace } from "@/lib/client";
+import { api, fmt, ondeFica, patchLeadCache, relTime, useLeads } from "@/lib/client";
 import { COUNTRIES, REGION_LABEL, countryByPhone, type Region } from "@/lib/countries";
 import { PAIN_LABEL, PAIN_ORDER } from "@/lib/score";
 import { STATUS_LABEL, STATUS_ORDER, type Lead, type LeadStatus, type PainKey } from "@/lib/types";
@@ -123,10 +123,15 @@ function LeadsInner() {
   };
 
   const move = async (id: string, st: LeadStatus) => {
+    const antes = all.find((l) => l.id === id);
+    if (!antes || antes.status === st) return;
+    patchLeadCache({ ...antes, status: st }); // o cartão pousa na hora; se o servidor recusar, volta
     try {
-      await api(`/api/leads/${encodeURIComponent(id)}`, { method: "PATCH", json: { status: st } });
-      await reload();
+      const r = await api<{ lead?: Lead }>(`/api/leads/${encodeURIComponent(id)}`, { method: "PATCH", json: { status: st } });
+      if (r.lead) patchLeadCache(r.lead);
+      else await reload();
     } catch (e) {
+      patchLeadCache(antes);
       toast(e instanceof Error ? e.message : "Erro", true);
     }
   };
@@ -199,7 +204,7 @@ function LeadsInner() {
               {paises.length > 0 && (
                 <optgroup label="País">
                   {paises.map(({ c, n }) => (
-                    <option key={c.id} value={c.id}>{c.flag} {c.name} ({n})</option>
+                    <option key={c.id} value={c.id}>{c.name} ({n})</option>
                   ))}
                 </optgroup>
               )}
@@ -295,7 +300,7 @@ function LeadsInner() {
                 {col.slice(0, 60).map((l) => (
                   <div key={l.id} className="kcard" draggable onDragStart={() => setDragId(l.id)} onClick={() => router.push(`/leads/${encodeURIComponent(l.id)}`)}>
                     <div className="ellipsis" style={{ fontWeight: 500 }}>{l.name}</div>
-                    <div className="muted ellipsis" style={{ fontSize: 12 }}>{leadPlace(l).flag} {[nicheLabel(l), l.district ?? l.city].filter(Boolean).join(" · ")}</div>
+                    <div className="muted ellipsis" style={{ fontSize: 12 }}>{ondeFica(l, nicheLabel(l))}</div>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, gap: 8 }}>
                       <Score value={l.score} temp={l.temperature} />
                       <span className="muted" style={{ fontSize: 11 }}>{relTime(l.updatedAt)}</span>
@@ -341,7 +346,7 @@ function LeadRow({ l, checked, onCheck, onOpen }: { l: Lead; checked: boolean; o
       <div style={{ minWidth: 0 }}>
         <div className="name ellipsis">{l.name}</div>
         <div className="sub ellipsis">
-          {leadPlace(l).flag} {[nicheLabel(l), l.district ?? l.city].filter(Boolean).join(" · ")}
+          {ondeFica(l, nicheLabel(l))}
           {l.rating ? <> · <span className="num">{l.rating.toFixed(1)}</span> ({fmt.format(l.reviews ?? 0)})</> : null}
           {l.source === "exemplo" ? <> · <span className="gold">exemplo</span></> : null}
         </div>

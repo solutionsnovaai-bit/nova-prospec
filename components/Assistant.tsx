@@ -3,6 +3,8 @@ import { Copy, Mic, Send, Volume2, VolumeX } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, useLeads, useSettings } from "@/lib/client";
+import { timbre } from "@/lib/timbres";
+import { ehFish } from "@/lib/vozes";
 import { speakNatural, stopSpeaking, unlockAudio, type VoiceSource } from "@/lib/voice";
 import type { Lead } from "@/lib/types";
 import Boneco from "./Boneco";
@@ -164,14 +166,16 @@ export function Assistant() {
       setLendo(-1);
       return;
     }
+    const escolhida = timbre(settings?.voice.timbre);
+    const vozFish = ehFish(escolhida) ? escolhida.slice(5) : "";
     let fonte: VoiceSource = "fish";
     try {
       const v = localStorage.getItem("np_voice_source");
-      if (v === "elevenlabs" || v === "browser") fonte = v;
+      if (!vozFish && (v === "elevenlabs" || v === "browser")) fonte = v;
     } catch {}
     unlockAudio();
     setLendo(i);
-    void speakNatural(t, !!(settings?.keys.fish?.set || settings?.keys.elevenlabs?.set), { onEnd: () => setLendo(-1), onError: (m) => toast(m, true) }, fonte);
+    void speakNatural(t, !!(settings?.keys.fish?.set || settings?.keys.elevenlabs?.set), { onEnd: () => setLendo(-1), onError: (m) => toast(m, true) }, fonte, vozFish);
   };
 
   return (

@@ -1,7 +1,8 @@
 "use client";
 import { Loader2, MessageCircle } from "lucide-react";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { fillMessage } from "@/lib/client";
+import { calmo } from "@/lib/movimento";
 import { waLink, WEBSITE_LABEL } from "@/lib/phone";
 import { PAIN_LABEL } from "@/lib/score";
 import { STATUS_LABEL, type Lead, type LeadStatus, type PainKey } from "@/lib/types";
@@ -44,8 +45,12 @@ export function StatusPill({ status }: { status: LeadStatus }) {
   return <span className={`pill ${STATUS_TONE[status] ?? ""}`}>{STATUS_LABEL[status]}</span>;
 }
 
+export const siteFraco = (l: Pick<Lead, "websiteKind" | "audit">) => l.websiteKind === "proprio" && !!l.audit && (!l.audit.ok || l.audit.mobile === false || l.audit.https === false);
+/** As dores que a etiqueta do site já não diz, para não repetir a mesma coisa duas vezes. */
+export const outrasDores = (l: Pick<Lead, "websiteKind" | "audit" | "pains">) => l.pains.filter((p) => !(p === "site_fraco" && siteFraco(l)) && !(p === "sem_site" && l.websiteKind !== "proprio"));
+
 export function WebLabel({ l }: { l: Pick<Lead, "websiteKind" | "audit"> }) {
-  const weak = l.websiteKind === "proprio" && l.audit && (!l.audit.ok || l.audit.mobile === false || l.audit.https === false);
+  const weak = siteFraco(l);
   return (
     <span className={l.websiteKind === "proprio" && !weak ? "dim" : "gold"}>
       {weak ? "Site fraco" : WEBSITE_LABEL[l.websiteKind]}
@@ -131,18 +136,25 @@ export function WhatsAppButton({
 }
 
 /** Número que sobe até o valor (uma vez, ao aparecer). */
+/** O número anda do que está na tela até o novo; não volta ao zero. */
 export function Count({ n }: { n: number }) {
   const [v, setV] = useState(n);
+  const visto = useRef(0);
   useEffect(() => {
-    if (typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches || n === 0) return setV(n);
-    let raf = 0;
+    const a = visto.current;
     const t0 = performance.now();
-    const tick = (t: number) => {
-      const k = Math.min(1, (t - t0) / 700);
-      setV(Math.round(n * (1 - Math.pow(1 - k, 3))));
-      if (k < 1) raf = requestAnimationFrame(tick);
+    let raf = 0;
+    const poe = (x: number) => {
+      visto.current = x;
+      setV(x);
     };
-    raf = requestAnimationFrame(tick);
+    if (a === n || calmo()) return poe(n);
+    const passo = (t: number) => {
+      const k = Math.min(1, Math.max(0, (t - t0) / 600));
+      poe(Math.round(a + (n - a) * (1 - (1 - k) ** 3)));
+      if (k < 1) raf = requestAnimationFrame(passo);
+    };
+    raf = requestAnimationFrame(passo);
     return () => cancelAnimationFrame(raf);
   }, [n]);
   return <>{new Intl.NumberFormat("pt-BR").format(v)}</>;

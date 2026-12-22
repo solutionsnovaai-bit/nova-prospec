@@ -1,9 +1,10 @@
 "use client";
+import { LogOut } from "lucide-react";
 import { useEffect, useState } from "react";
 import Pilula from "@/components/Pilula";
+import { Vozes } from "@/components/Vozes";
 import { BrainLoader, Spinner, toast } from "@/components/ui";
 import { api, fmt, useLeads, useSettings, useUsage } from "@/lib/client";
-import { TIMBRES, timbre } from "@/lib/timbres";
 import type { KeyName, PublicSettings } from "@/lib/types";
 
 const KEYS: { id: KeyName; label: string; hint: string; url: string }[] = [
@@ -15,8 +16,8 @@ const KEYS: { id: KeyName; label: string; hint: string; url: string }[] = [
   { id: "tavily", label: "Tavily (pesquisa online da Nova)", hint: "1.000 por mês, grátis, renova", url: "https://app.tavily.com" },
   { id: "searchapi", label: "SearchApi (Google Maps, reserva)", hint: "100 buscas grátis", url: "https://www.searchapi.io" },
   { id: "elevenlabs", label: "ElevenLabs (voz reserva)", hint: "grátis, 10 mil créditos por mês", url: "https://elevenlabs.io/app/settings/api-keys" },
-  { id: "fish", label: "Fish Audio (voz preferida)", hint: "API s2.1-pro-free; oferta até 30/11/2026. preencha o ID da voz abaixo", url: "https://fish.audio/app/api-keys" },
-  { id: "voicestudio", label: "VoiceStudio (voz e transcrição local)", hint: "preencha a URL e a voz abaixo", url: "https://github.com/debpalash/VoiceStudio" },
+  { id: "fish", label: "Fish Audio (vozes)", hint: "grátis pelo modelo s3-pro-free", url: "https://fish.audio/app/api-keys" },
+  { id: "voicestudio", label: "VoiceStudio (voz local, opcional)", hint: "preencha a URL na aba Voz", url: "https://github.com/debpalash/VoiceStudio" },
   { id: "gemini", label: "Gemini (IA reserva)", hint: "use projeto Free Tier para evitar cobrança", url: "https://aistudio.google.com/apikey" },
   { id: "openrouter", label: "OpenRouter (opcional)", hint: "modelos :free", url: "https://openrouter.ai/settings/keys" },
   { id: "moonshot", label: "Kimi oficial (opcional)", hint: "Moonshot", url: "https://platform.moonshot.ai/console/api-keys" },
@@ -55,13 +56,8 @@ export default function AjustesPage() {
   const [voice, setVoice] = useState<PublicSettings["voice"] | null>(null);
   const [models, setModels] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
-  const [fishAudio, setFishAudio] = useState<string | null>(null);
-  const [fishStatus, setFishStatus] = useState("");
-  useEffect(() => () => { if (fishAudio) URL.revokeObjectURL(fishAudio); }, [fishAudio]);
   const [aba, setAba] = useState<(typeof ABAS)[number][0]>("ia");
   const [prova, setProva] = useState<Prova[] | null>(null);
-  const [voz, setVoz] = useState("");
-  useEffect(() => setVoz(timbre()), []);
   const [pw, setPw] = useState({ current: "", next: "" });
 
   useEffect(() => {
@@ -84,21 +80,6 @@ export default function AjustesPage() {
     }
   };
 
-  const testFish = async () => {
-    setBusy("test-fish");
-    setFishStatus("Gerando amostra no Fish…");
-    setFishAudio(null);
-    try {
-      const res = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ testProvider: "fish" }) });
-      if (!res.ok) {
-        const result = await res.json().catch(() => ({}));
-        throw new Error(result.error || `Falha no teste (HTTP ${res.status}).`);
-      }
-      setFishAudio(URL.createObjectURL(await res.blob()));
-      setFishStatus("Áudio gerado pelo Fish. Toque em reproduzir abaixo. ElevenLabs não foi usada.");
-    } catch (e) { setFishStatus(e instanceof Error ? e.message : "Falha no teste"); }
-    finally { setBusy(null); }
-  };
   const provar = async () => {
     setBusy("prova");
     try {
@@ -250,34 +231,7 @@ export default function AjustesPage() {
             </div>
           </section>
         </div>}
-        {aba === "voz" && <div className="duas">
-          <section className="panel">
-            <div className="panel-h"><h2>Voz da conversa ao vivo</h2></div>
-            <div className="panel-b" style={{ display: "grid", gap: 14 }}>
-              <p className="dim">É a voz da Nova quando você toca nela. Vale a partir da próxima conversa.</p>
-              {TIMBRES.map((g) => (
-                <div key={g.grupo} className="field">
-                  <span>{g.grupo}</span>
-                  <div className="vozes">{g.vozes.map(([id, nome, jeito]) => <button key={id} aria-pressed={voz === id} onClick={() => { setVoz(id); try { localStorage.setItem("np-timbre", id); } catch {} }}><b>{nome}</b><small>{jeito}</small></button>)}</div>
-                </div>
-              ))}
-            </div>
-          </section>
-          <section className="panel">
-            <div className="panel-h"><h2>Voz para ouvir respostas</h2></div>
-            <div className="panel-b" style={{ display: "grid", gap: 12 }}>
-              <p>Fish Audio → ElevenLabs → VoiceStudio → navegador. A transcrição usa Groq → VoiceStudio. Só são usados serviços configurados.</p>
-              {voice && ([['fishVoiceId', 'ID da voz Fish Audio'], ['studioUrl', 'URL do VoiceStudio (HTTPS; acessível pelo servidor)'], ['studioVoice', 'ID da voz VoiceStudio'], ['studioModel', 'Modelo VoiceStudio']] as const).map(([id, label]) => <label className="field" key={id}><span>{label}</span><input className="input" value={voice[id]} onChange={e => setVoice({ ...voice, [id]: e.target.value })} /></label>)}
-              <small>Fish usa apenas s2.1-pro-free, oferta anunciada até 30/11/2026. Se acabar, passa à próxima reserva. VoiceStudio precisa estar ligado e acessível; localhost na Vercel não é o seu computador.</small>
-              <button className="btn" disabled={!!busy} onClick={testFish}>Testar apenas Fish Audio</button>
-              {fishStatus && <p role="status" style={{ overflowWrap: "anywhere" }}>{fishStatus}</p>}
-              {fishAudio && <audio controls src={fishAudio} style={{ width: "100%" }} preload="metadata" />}
-              <p><a className="link" href="https://fish.audio/app/api-keys" target="_blank" rel="noreferrer">Abrir minhas chaves Fish</a> · <a className="link" href="https://fish.audio/" target="_blank" rel="noreferrer">Escolher uma voz no Fish</a></p>
-              <small>Salve a chave e o ID da voz antes de testar. Este botão não chama ElevenLabs.</small>
-              <button className="btn" disabled={!voice || busy === "voice"} onClick={() => save("voice", { voice }, "Voz salva")}>Salvar voz</button>
-            </div>
-          </section>
-        </div>}
+        {aba === "voz" && voice && <Vozes voice={voice} setVoice={setVoice} temFish={!!settings.keys.fish?.set} temEleven={!!settings.keys.elevenlabs?.set} dono={settings.ownerName} salva={(v, ok) => save("voice", { voice: v }, ok)} ocupado={busy === "voice"} />}
         {aba === "conta" && <div className="duas">
           <section className="panel">
             <div className="panel-h"><h2>Senha do painel</h2></div>
@@ -288,6 +242,9 @@ export default function AjustesPage() {
                 try { await api("/api/auth", { method: "POST", json: { mode: "change", current: pw.current, password: pw.next } }); toast("Senha trocada. Entre de novo."); setTimeout(() => (window.location.href = "/entrar"), 900); }
                 catch (e) { toast(e instanceof Error ? e.message : "Erro", true); }
               }}>Trocar</button>
+            </div>
+            <div className="panel-b">
+              <button className="btn" onClick={async () => { await api("/api/auth", { method: "DELETE" }).catch(() => null); window.location.href = "/entrar"; }}><LogOut size={16} /> Sair do painel</button>
             </div>
           </section>
           <section className="panel">

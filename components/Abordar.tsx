@@ -2,13 +2,14 @@
 import { ArrowRight, Check, Copy } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { api, fillMessage, leadPlace, patchLeadCache, relTime, useSettings } from "@/lib/client";
+import { api, fillMessage, ondeFica, patchLeadCache, relTime, useSettings } from "@/lib/client";
 import { countryByPhone } from "@/lib/countries";
 import { enviadas, enviadasHoje, esfriaram, filaDeHoje, mensagemRetomada, paraRetomar, ultimaEnviada } from "@/lib/fila";
+import { voa, voltou } from "@/lib/movimento";
 import { contactWindow } from "@/lib/niches";
 import type { Lead } from "@/lib/types";
 import Boneco from "./Boneco";
-import { Pains, Score, toast, WebLabel, WhatsAppButton } from "./ui";
+import { Count, outrasDores, Pains, Score, toast, WebLabel, WhatsAppButton } from "./ui";
 
 type Aba = "fila" | "retomar" | "frios";
 
@@ -33,12 +34,15 @@ export function Abordar({ leads, origem }: { leads: Lead[]; origem: "" | "br" | 
     if (l && settings) setMsg(fillMessage(aba === "retomar" ? mensagemRetomada(l) : l.ai?.mensagem || settings.messageBase, l, settings.signature));
   }, [l?.id, l?.ai?.at, l?.demoUrl, aba, settings?.messageBase]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const passa = () => setFoco(lista[(pos + 1) % Math.max(1, lista.length)]?.id ?? null);
+  const pula = () => setFoco(lista[(pos + 1) % Math.max(1, lista.length)]?.id ?? null);
   const sent = async (x: Lead, message: string) => {
     const depois = lista[(pos + 1) % Math.max(1, lista.length)]?.id ?? null;
-    setFeito(x.name);
     try {
       const r = await api<{ lead: Lead }>(`/api/leads/${encodeURIComponent(x.id)}`, { method: "PATCH", json: { event: "mensagem", message } });
+      await new Promise((k) => setTimeout(k, 400)); // dá tempo de o WhatsApp abrir por cima
+      await voltou();
+      setFeito(x.name);
+      await voa(document.querySelector(".foco .anel"), document.querySelector(".limite b"));
       setFoco(depois);
       patchLeadCache(r.lead);
     } catch {
@@ -67,15 +71,15 @@ export function Abordar({ leads, origem }: { leads: Lead[]; origem: "" | "br" | 
               <Score value={l.score} temp={l.temperature} big />
               <div>
                 <h2>{l.name}</h2>
-                <p>{leadPlace(l).flag} {[l.category, l.district ?? l.city].filter(Boolean).join(" · ")}</p>
+                <p>{ondeFica(l, l.category)}</p>
               </div>
-              {lista.length > 1 && <button className="btn ghost" onClick={passa}>Pular <ArrowRight size={15} /></button>}
+              {lista.length > 1 && <button className="btn ghost" onClick={pula}>Pular <ArrowRight size={15} /></button>}
             </header>
             <div className="foco-dados">
               {l.demoUrl && <span className="pill accent">Prévia pronta</span>}
               {janela?.now ? <span className="pill pos">Bom horário agora</span> : janela ? <span className="pill">Melhor horário: {janela.label}</span> : null}
               <WebLabel l={l} />
-              <Pains pains={l.pains} max={3} />
+              {outrasDores(l).length > 0 && <Pains pains={outrasDores(l)} max={3} />}
             </div>
             {aba === "frios" ? (
               <p className="dim">Três mensagens sem resposta. A última saiu {relTime(new Date(ultimaEnviada(l)).toISOString())}.</p>
@@ -110,7 +114,7 @@ export function Abordar({ leads, origem }: { leads: Lead[]; origem: "" | "br" | 
 
       <aside className="fila panel">
         <div className="limite" style={{ "--p": `${Math.min(100, (d.hoje / limite) * 100)}%` } as React.CSSProperties}>
-          <span><b>{d.hoje}</b> de {limite} hoje</span><i />
+          <span><b><Count n={d.hoje} /></b> de {limite} hoje</span><i />
           {falta === 0 && <small>Limite do dia atingido. Passar disso aumenta o risco de bloqueio do número.</small>}
         </div>
         <div className="troca" role="group" aria-label="Lista">
@@ -122,7 +126,7 @@ export function Abordar({ leads, origem }: { leads: Lead[]; origem: "" | "br" | 
           {lista.slice(0, 60).map((x) => (
             <button key={x.id} aria-pressed={x.id === l?.id} onClick={() => setFoco(x.id)}>
               <Score value={x.score} temp={x.temperature} />
-              <span><b>{x.name}</b><small>{leadPlace(x).flag} {[x.category, x.district ?? x.city].filter(Boolean).join(" · ")}</small></span>
+              <span><b>{x.name}</b><small>{ondeFica(x, x.category)}</small></span>
               {x.demoUrl && <i className="ponto" title="Prévia pronta" />}
             </button>
           ))}

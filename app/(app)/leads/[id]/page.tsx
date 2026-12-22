@@ -90,7 +90,7 @@ export default function LeadPage() {
             {l.rating ? <> · nota {l.rating.toFixed(1)} em {fmt.format(l.reviews ?? 0)} avaliações</> : null}
           </p>
           <div className="chips">
-            <span className="pill line" title="País e moeda do trabalho">{leadPlace(l).flag} {leadPlace(l).name}, {leadPlace(l).currency}</span>
+            <span className="pill line" title="País e moeda do trabalho">{leadPlace(l).name}, {leadPlace(l).currency}</span>
             <Pains pains={l.pains} max={6} />
           </div>
         </div>
